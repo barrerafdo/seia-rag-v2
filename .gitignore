@@ -1,0 +1,7 @@
+data/lancedb_data
+lancedb_data.zip
+_tmp_db_download*/
+.env
+__pycache__/
+*.pyc
+.DS_Store
