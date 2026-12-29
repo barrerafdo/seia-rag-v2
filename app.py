@@ -458,6 +458,84 @@ html, body, [class*="css"], button, input, select, textarea {
 .score-mid { background: #FFF5E0; color: #7A4500; }
 .score-lo { background: #FDE8E8; color: #8B1A1A; }
 
+/* Resumen visual superior (cómo funciona en 4 pasos) */
+.how-strip {
+    background: #ffffff; border: 1px solid #e5e7eb; border-radius: 14px;
+    padding: 11px 16px; margin-bottom: 0.75rem;
+    box-shadow: 0 1px 2px rgba(0,0,0,0.03);
+}
+.how-text {
+    font-size: 11.5px; color: #374151; line-height: 1.5; margin: 0 0 8px 0;
+}
+.mini-flow {
+    display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
+}
+.mini-step {
+    display: inline-flex; align-items: center; gap: 6px; background: #f8fafc;
+    border: 1px solid #e2e8f0; border-radius: 9px; padding: 5px 10px;
+    font-size: 10.5px; color: #1e293b; flex: 1 1 170px;
+}
+.mini-step-num {
+    font-size: 9.5px; font-weight: 800; color: #2563eb; background: #eff6ff;
+    border: 1px solid #bfdbfe; border-radius: 999px; padding: 1px 6px; flex-shrink: 0;
+}
+.mini-step-sub {
+    font-size: 9.2px; color: #64748b; display: block; line-height: 1.25;
+}
+.mini-arrow {
+    color: #93c5fd; font-weight: 700; font-size: 12px; flex: 0 0 auto;
+}
+
+/* Sección inferior explicativa: contexto, alcance y glosario */
+.context-guide-panel {
+    background: #ffffff; border: 1px solid #e5e7eb; border-left: 4px solid #2563eb;
+    border-radius: 16px; padding: 18px 20px; margin-top: 18px;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.04);
+}
+.context-guide-title {
+    font-size: 12.5px; font-weight: 700; color: #111827; margin: 0 0 8px 0;
+}
+.context-guide-text {
+    font-size: 11.5px; color: #374151; line-height: 1.65; margin: 0 0 12px 0;
+}
+.scope-grid {
+    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px; margin-bottom: 14px;
+}
+@media (max-width: 720px) {
+    .scope-grid { grid-template-columns: 1fr; }
+}
+.scope-box {
+    background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px;
+    padding: 10px 12px; font-size: 10.8px; color: #334155; line-height: 1.55;
+}
+.glossary-label {
+    font-size: 10.5px; font-weight: 700; color: #4b5563;
+    text-transform: uppercase; letter-spacing: 0.07em; margin: 0 0 8px 0;
+}
+.glossary-grid {
+    display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px;
+}
+@media (max-width: 960px) {
+    .glossary-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 560px) {
+    .glossary-grid { grid-template-columns: 1fr; }
+}
+.glossary-card {
+    background: #f9fafb; border: 1px solid #e5e7eb; border-radius: 10px;
+    padding: 10px 12px;
+}
+.glossary-term {
+    font-size: 11px; font-weight: 800; color: #1e3a8a; margin: 0 0 2px 0;
+}
+.glossary-full {
+    font-size: 9.5px; font-weight: 600; color: #2563eb; margin: 0 0 4px 0;
+}
+.glossary-desc {
+    font-size: 10px; color: #4b5563; line-height: 1.48; margin: 0;
+}
+
 .app-footer {
     margin-top: 20px; padding: 12px 18px; background: #ffffff;
     border: 1px solid #e5e7eb; border-radius: 12px;
@@ -770,6 +848,35 @@ st.markdown("""
     <span class="mockup-badge">Portafolio · Fernando Barrera G.</span>
     <span style="font-size:10px; color:#6b7280;">Data Scientist &nbsp;·&nbsp; LLM Engineer &nbsp;·&nbsp; RAG Specialist</span>
     <a href="mailto:barrera.fdo@outlook.com" style="font-size:10px; color:#2563eb; text-decoration:none;">barrera.fdo@outlook.com</a>
+  </div>
+</div>
+""", unsafe_allow_html=True)
+
+st.markdown("""
+<div class="how-strip">
+  <p class="how-text">
+    <b>Cómo funciona:</b> audita <b>91 megaproyectos mineros en Chile</b> (149.341 fragmentos de expedientes reales) contrastando en vivo un modelo sin documentos (<b>SIN RAG</b>) frente a un flujo agéntico con citas reales y verificación de evidencia (<b>CON RAG</b>).
+  </p>
+  <div class="mini-flow">
+    <div class="mini-step">
+      <span class="mini-step-num">1</span>
+      <span><b>Consulta + Memoria</b><span class="mini-step-sub">Entiende seguimientos (5 turnos)</span></span>
+    </div>
+    <span class="mini-arrow">→</span>
+    <div class="mini-step">
+      <span class="mini-step-num">2</span>
+      <span><b>Guardrails &amp; Enrutador</b><span class="mini-step-sub">Expedientes o resumen global</span></span>
+    </div>
+    <span class="mini-arrow">→</span>
+    <div class="mini-step">
+      <span class="mini-step-num">3</span>
+      <span><b>Retrieval + Reranker</b><span class="mini-step-sub">Pre-filtro + selección RankGPT</span></span>
+    </div>
+    <span class="mini-arrow">→</span>
+    <div class="mini-step">
+      <span class="mini-step-num">4</span>
+      <span><b>Síntesis Verificada</b><span class="mini-step-sub">Contrasta cifras y cita fuentes</span></span>
+    </div>
   </div>
 </div>
 """, unsafe_allow_html=True)
@@ -1321,18 +1428,47 @@ with tab_eval:
         unsafe_allow_html=True,
     )
 
-    with st.expander("ℹ️ Glosario técnico (SEIA, RCA, ICE, ICSARA) y alcance de los datos"):
-        st.markdown("""
-<div style="font-size:11px; color:#374151; line-height:1.65;">
-  <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(200px, 1fr)); gap:8px; margin-bottom:10px;">
-    <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; padding:8px 10px;"><b style="color:#1e3a8a;">SEIA:</b> Sistema de Evaluación de Impacto Ambiental (regulador chileno).</div>
-    <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; padding:8px 10px;"><b style="color:#1e3a8a;">RCA:</b> Resolución de Calificación Ambiental (permiso ambiental final).</div>
-    <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; padding:8px 10px;"><b style="color:#1e3a8a;">ICE:</b> Informe Consolidado de Evaluación (estudio técnico de evaluación).</div>
-    <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; padding:8px 10px;"><b style="color:#1e3a8a;">ICSARA:</b> Solicitud de Aclaraciones y Rectificaciones (observaciones de autoridades).</div>
-  </div>
-  <p style="margin:0; color:#4b5563;">
-    📅 <b>Alcance de los Datos:</b> Portafolio curado de <b>91 megaproyectos mineros</b> (inversiones &gt; $100M USD) evaluados entre <b>1997</b> y <b>enero de 2024</b>. No incluye operaciones históricas pre-1997 ni fiscalizaciones posteriores a esa fecha.
+# ── Sección explicativa inferior: contexto, alcance y glosario ───────────────
+st.markdown("""
+<div class="context-guide-panel">
+  <p class="context-guide-title">📚 Contexto del Proyecto, Alcance de los Datos y Glosario Ambiental</p>
+  <p class="context-guide-text">
+    <b>¿Qué problema resuelve?</b> Los expedientes ambientales en Chile reúnen miles de páginas técnicas difíciles de revisar manualmente.
+    Este sistema combina dos fuentes complementarias: <b>búsqueda semántica pre-filtrada</b> sobre fragmentos reales de cada expediente (para preguntas específicas de un proyecto o riesgo técnico) y un <b>resumen agregado del portafolio completo</b> (para conteos, rankings y porcentajes sobre los 91 proyectos). Antes de responder, un verificador contrasta cifras, nombres y atribuciones frente a la evidencia recuperada.
   </p>
+  <div class="scope-grid">
+    <div class="scope-box">
+      <b>📅 Cobertura temporal y portafolio</b><br>
+      Portafolio curado de <b>91 megaproyectos mineros</b> (inversiones mayores a <b>USD 100 millones</b>) evaluados en Chile entre <b>1997 y enero de 2024</b>, con <b>149.341 fragmentos</b> de expedientes oficiales indexados.
+    </div>
+    <div class="scope-box">
+      <b>🧭 Límite de alcance y uso en contingencias</b><br>
+      No incluye operaciones anteriores a 1997 ni fiscalizaciones posteriores a enero de 2024. Ante contingencias recientes (como Los Bronces, nov–dic 2026), permite auditar <b>alertas previas, riesgos advertidos y compromisos históricos</b> ya registrados en el expediente.
+    </div>
+  </div>
+  <p class="glossary-label">Glosario Regulatorio Ambiental</p>
+  <div class="glossary-grid">
+    <div class="glossary-card">
+      <p class="glossary-term">SEIA</p>
+      <p class="glossary-full">Sistema de Evaluación de Impacto Ambiental</p>
+      <p class="glossary-desc">Proceso oficial del Estado de Chile mediante el cual se evalúan los impactos ambientales de grandes proyectos antes de autorizar su ejecución.</p>
+    </div>
+    <div class="glossary-card">
+      <p class="glossary-term">RCA</p>
+      <p class="glossary-full">Resolución de Calificación Ambiental</p>
+      <p class="glossary-desc">Permiso ambiental final (aprobatorio o de rechazo) que fija condiciones obligatorias, medidas de mitigación, monitoreos y compromisos exigibles al titular.</p>
+    </div>
+    <div class="glossary-card">
+      <p class="glossary-term">ICE</p>
+      <p class="glossary-full">Informe Consolidado de Evaluación</p>
+      <p class="glossary-desc">Informe técnico final del Servicio de Evaluación Ambiental (SEA) que sintetiza las evaluaciones de los organismos públicos y sustenta la recomendación de calificación.</p>
+    </div>
+    <div class="glossary-card">
+      <p class="glossary-term">ICSARA</p>
+      <p class="glossary-full">Solicitud de Aclaraciones, Rectificaciones y/o Ampliaciones</p>
+      <p class="glossary-desc">Documento donde las autoridades sectoriales (DGA, SMA, Sernageomin, Seremis, etc.) formulan observaciones técnicas y exigen correcciones al proyecto.</p>
+    </div>
+  </div>
 </div>
 """, unsafe_allow_html=True)
 
