@@ -25,7 +25,7 @@ GOLDEN_DOC_PATH = DATA_DIR / "Documento_Dorado_SEIA.md"
 AGENT_VERSION = "v2-rag-feedback"
 
 st.set_page_config(
-    page_title="SEIA RAG — Explorador de expedientes ambientales",
+    page_title="RAG Agéntico — Análisis de Documentos Ambientales (Minería Chile)",
     page_icon=":material/policy:",
     layout="wide",
     initial_sidebar_state="collapsed",
@@ -967,8 +967,8 @@ def _render_pipeline_steps(last_turn: Optional[Dict[str, Any]], memory_used: int
 st.markdown("""
 <div class="mockup-header">
   <div>
-    <p class="mockup-title">SEIA RAG — Explorador de expedientes ambientales</p>
-    <p class="mockup-sub">RAG agéntico sobre 91 megaproyectos mineros en Chile · 149.341 fragmentos de expedientes reales</p>
+    <p class="mockup-title">RAG Agéntico — Análisis de Documentos Ambientales de Minería en Chile</p>
+    <p class="mockup-sub">Auditoría en lenguaje natural sobre 91 megaproyectos mineros · 149.341 fragmentos de documentos oficiales (SEIA)</p>
   </div>
   <div style="display:flex; flex-direction:column; align-items:flex-end; gap:5px; flex-shrink:0;">
     <span class="mockup-badge">Portafolio · Fernando Barrera G.</span>
@@ -981,7 +981,8 @@ st.markdown("""
 st.markdown("""
 <div class="how-strip">
   <p class="how-text">
-    <b>Cómo funciona:</b> audita <b>91 megaproyectos mineros en Chile</b> (149.341 fragmentos de expedientes reales) contrastando en vivo un modelo sin documentos (<b>SIN RAG</b>) frente a un flujo agéntico con citas reales y verificación de evidencia (<b>CON RAG</b>).
+    <b>¿Qué problema resuelve?</b> Los documentos ambientales de proyectos mineros en Chile reúnen miles de páginas técnicas difíciles de revisar manualmente.
+    Este sistema combina dos fuentes complementarias: <b>búsqueda semántica pre-filtrada</b> sobre fragmentos reales de cada documento (para preguntas específicas de un proyecto o riesgo técnico) y un <b>resumen agregado del portafolio completo</b> (para conteos, rankings y porcentajes sobre los 91 proyectos). Antes de responder, un verificador contrasta cifras, nombres y atribuciones frente a la evidencia recuperada, permitiéndote comparar en vivo <b>SIN RAG</b> frente a <b>CON RAG</b>.
   </p>
   <div class="mini-flow">
     <div class="mini-step">
@@ -991,7 +992,7 @@ st.markdown("""
     <span class="mini-arrow">→</span>
     <div class="mini-step">
       <span class="mini-step-num">2</span>
-      <span><b>Guardrails &amp; Enrutador</b><span class="mini-step-sub">Expedientes o resumen global</span></span>
+      <span><b>Guardrails &amp; Enrutador</b><span class="mini-step-sub">Documentos o resumen global</span></span>
     </div>
     <span class="mini-arrow">→</span>
     <div class="mini-step">
@@ -1572,18 +1573,14 @@ with tab_eval:
         unsafe_allow_html=True,
     )
 
-# ── Sección explicativa inferior: contexto, alcance y glosario ───────────────
+# ── Sección explicativa inferior: alcance y glosario ─────────────────────────
 st.markdown("""
 <div class="context-guide-panel">
-  <p class="context-guide-title">📚 Contexto del Proyecto, Alcance de los Datos y Glosario Ambiental</p>
-  <p class="context-guide-text">
-    <b>¿Qué problema resuelve?</b> Los expedientes ambientales en Chile reúnen miles de páginas técnicas difíciles de revisar manualmente.
-    Este sistema combina dos fuentes complementarias: <b>búsqueda semántica pre-filtrada</b> sobre fragmentos reales de cada expediente (para preguntas específicas de un proyecto o riesgo técnico) y un <b>resumen agregado del portafolio completo</b> (para conteos, rankings y porcentajes sobre los 91 proyectos). Antes de responder, un verificador contrasta cifras, nombres y atribuciones frente a la evidencia recuperada.
-  </p>
+  <p class="context-guide-title">📚 Alcance de los Datos y Glosario Ambiental</p>
   <div class="scope-grid">
     <div class="scope-box">
       <b>📅 Cobertura temporal y portafolio</b><br>
-      Portafolio curado de <b>91 megaproyectos mineros</b> (inversiones mayores a <b>USD 100 millones</b>) evaluados en Chile entre <b>1997 y enero de 2024</b>, con <b>149.341 fragmentos</b> de expedientes oficiales indexados.
+      Portafolio curado de <b>91 megaproyectos mineros</b> (inversiones mayores a <b>USD 100 millones</b>) evaluados en Chile entre <b>1997 y enero de 2024</b>, con <b>149.341 fragmentos</b> de documentos oficiales indexados.
     </div>
     <div class="scope-box">
       <b>🧭 Límite de alcance y uso en contingencias</b><br>
