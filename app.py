@@ -243,12 +243,31 @@ html, body, [class*="css"], button, input, select, textarea {
     box-shadow: 0 1px 2px 0 rgba(0,0,0,0.03);
 }
 .query-box-label {
-    font-size: 11px;
+    font-size: 13px;
     font-weight: 700;
-    color: #374151;
+    color: #0f172a;
+    margin: 0 0 8px 0;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    line-height: 1.3;
+}
+.step-pill-badge {
+    font-size: 10px;
+    font-weight: 800;
     text-transform: uppercase;
     letter-spacing: 0.05em;
-    margin: 0 0 6px 0;
+    background: #2563eb;
+    color: #ffffff;
+    padding: 3px 9px;
+    border-radius: 999px;
+    line-height: 1.2;
+    flex-shrink: 0;
+}
+.step-pill-badge.step-pill-secondary {
+    background: #e2e8f0;
+    color: #334155;
 }
 .mem-compact-card {
     border-radius: 12px;
@@ -284,16 +303,55 @@ html, body, [class*="css"], button, input, select, textarea {
     box-shadow: 0 4px 6px -1px rgba(0,0,0,0.05), 0 2px 4px -1px rgba(0,0,0,0.02);
 }
 .panel-header {
-    padding: 10px 18px; display: flex; align-items: center; gap: 8px;
-    border-bottom: 1px solid #f3f4f6;
+    padding: 13px 18px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+.panel-header-norag {
+    background: linear-gradient(90deg, #fef2f2 0%, #fff7f7 100%);
+    border-bottom: 2px solid #fecaca;
+}
+.panel-header-rag {
+    background: linear-gradient(90deg, #eff6ff 0%, #f8fbff 100%);
+    border-bottom: 2px solid #bfdbfe;
+}
+.panel-header-left {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+    flex-wrap: wrap;
 }
 .panel-badge {
-    font-size: 9px; font-weight: 700; padding: 3px 8px; border-radius: 999px;
-    letter-spacing: 0.05em; text-transform: uppercase;
+    font-size: 11px;
+    font-weight: 800;
+    padding: 4px 11px;
+    border-radius: 999px;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    white-space: nowrap;
 }
-.badge-norag { background: #fee2e2; color: #991b1b; }
-.badge-rag   { background: #dbeafe; color: #1e40af; }
-.panel-header-label { font-size: 12px; font-weight: 700; }
+.badge-norag { background: #dc2626; color: #ffffff; box-shadow: 0 1px 2px rgba(220,38,38,0.28); }
+.badge-rag   { background: #2563eb; color: #ffffff; box-shadow: 0 1px 2px rgba(37,99,235,0.28); }
+.panel-header-label {
+    font-size: 15.5px;
+    font-weight: 800;
+    letter-spacing: -0.015em;
+    line-height: 1.25;
+}
+.panel-header-sub {
+    font-size: 10.5px;
+    font-weight: 600;
+    color: #64748b;
+    background: rgba(255,255,255,0.85);
+    border: 1px solid #e2e8f0;
+    padding: 2px 8px;
+    border-radius: 999px;
+    white-space: nowrap;
+}
 .panel-body {
     padding: 16px 18px; min-height: 210px; max-height: 580px; overflow-y: auto;
     display: flex; flex-direction: column; gap: 12px;
@@ -449,17 +507,18 @@ html, body, [class*="css"], button, input, select, textarea {
 }
 .flow-tip {
     position: absolute;
-    width: 295px;
+    width: 340px;
     background: #0f172a;
     color: #f8fafc;
     border: 1px solid #334155;
     border-radius: 11px;
-    padding: 11px 13px;
+    padding: 12px 14px;
     box-shadow: 0 14px 32px rgba(15, 23, 42, 0.34);
     opacity: 0;
     visibility: hidden;
     pointer-events: none;
     z-index: 100;
+    text-align: left;
     transition: opacity 0.16s ease, transform 0.16s ease;
 }
 .flow-tip.tip-down { top: calc(100% + 9px); }
@@ -496,6 +555,73 @@ html, body, [class*="css"], button, input, select, textarea {
     padding: 4px 7px;
     line-height: 1.38;
     margin: 0;
+}
+.tip-live-box {
+    margin-top: 7px;
+    background: rgba(30, 41, 59, 0.92);
+    border: 1px solid rgba(96, 165, 250, 0.38);
+    border-radius: 7px;
+    padding: 7px 9px;
+}
+.tip-live-title {
+    font-size: 9px;
+    font-weight: 800;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: #93c5fd;
+    margin: 0 0 4px 0;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+}
+.tip-live-text {
+    font-size: 9.5px;
+    color: #f1f5f9;
+    line-height: 1.42;
+    margin: 0;
+    word-break: break-word;
+}
+.tip-live-tag {
+    display: inline-block;
+    font-size: 8.5px;
+    font-weight: 700;
+    padding: 1px 6px;
+    border-radius: 999px;
+    margin-right: 4px;
+    background: rgba(59, 130, 246, 0.25);
+    color: #bfdbfe;
+    border: 1px solid rgba(96, 165, 250, 0.45);
+    vertical-align: middle;
+}
+.tip-live-tag.tag-amber {
+    background: rgba(245, 158, 11, 0.22);
+    color: #fde68a;
+    border-color: rgba(251, 191, 36, 0.45);
+}
+.tip-live-tag.tag-green {
+    background: rgba(34, 197, 94, 0.2);
+    color: #bbf7d0;
+    border-color: rgba(74, 222, 128, 0.45);
+}
+.tip-live-tag.tag-indigo {
+    background: rgba(99, 102, 241, 0.24);
+    color: #c7d2fe;
+    border-color: rgba(129, 140, 248, 0.45);
+}
+.tip-live-list {
+    margin: 3px 0 0 0;
+    padding-left: 16px;
+    font-size: 9.5px;
+    color: #f1f5f9;
+    line-height: 1.42;
+}
+.tip-live-list li {
+    margin-bottom: 3px;
+    word-break: break-word;
+}
+.tip-live-list li:last-child {
+    margin-bottom: 0;
 }
 .trace-row {
     display: flex;
@@ -998,111 +1124,285 @@ def _build_pipeline_svg(last_turn: Optional[Dict[str, Any]], memory_used: int) -
 
 
 def _build_pipeline_hotspots(last_turn: Optional[Dict[str, Any]], memory_used: int) -> str:
-    """Genera los 8 overlays interactivos hover/focus alineados al viewBox 1140x416."""
-    live_01 = f"Memoria activa: {memory_used}/{MAX_HISTORY_TURNS} turnos en sesión."
-    live_02 = "Catálogo dinámico de 91 proyectos + defensa ante prompt injection."
-    live_03 = "Divide en hasta 3 sub-consultas paralelas heredando filtro de proyecto."
-    live_04 = "149.341 fragmentos en LanceDB + lazo automático si el resumen global no basta."
-    live_05 = "Evalúa top-20 candidatos y selecciona entre 2 y 6 fragmentos sin redundancia."
-    live_06 = "Cita archivo origen real, titular, RCA y distingue PAC vs autoridad vs titular."
-    live_07 = "Combina insumos paralelos con gpt-4o (compuestas) o gpt-4o-mini (directas)."
-    live_08 = "Contrasta cifras, fechas, nombres y atribuciones + limpieza Zero-Leak."
+    """Genera los 8 overlays interactivos hover/focus con telemetría en vivo alineados al viewBox 1140x416."""
+    esc = lambda val: html.escape(str(val), quote=True)
+
+    static_notes = [
+        f"Memoria activa: {memory_used}/{MAX_HISTORY_TURNS} turnos en sesión.",
+        "Catálogo dinámico de 91 proyectos + defensa ante prompt injection.",
+        "Divide en hasta 3 sub-consultas paralelas heredando filtro de proyecto.",
+        "149.341 fragmentos en LanceDB + lazo automático si el resumen global no basta.",
+        "Evalúa top-20 candidatos y selecciona entre 2 y 6 fragmentos sin redundancia.",
+        "Cita archivo origen real, titular, RCA y distingue PAC vs autoridad vs titular.",
+        "Combina insumos paralelos con gpt-4o (compuestas) o gpt-4o-mini (directas).",
+        "Contrasta cifras, fechas, nombres y atribuciones + limpieza Zero-Leak.",
+    ]
+
+    live_boxes: List[Optional[str]] = [None] * 8
 
     if last_turn:
         steps: List[Dict[str, Any]] = last_turn.get("steps") or []
         is_blocked = bool(last_turn.get("blocked", False))
-        rewritten = str(last_turn.get("standalone_query") or last_turn.get("user_query") or "")
-        was_rewritten = (
-            not is_blocked
-            and rewritten.strip().lower() != str(last_turn.get("user_query") or "").strip().lower()
+        orig_q = str(last_turn.get("user_query") or "").strip()
+        orig_short = orig_q[:95] + ("…" if len(orig_q) > 95 else "")
+        rewritten = str(last_turn.get("standalone_query") or orig_q).strip()
+        rew_short = rewritten[:95] + ("…" if len(rewritten) > 95 else "")
+        was_rewritten = not is_blocked and rewritten.lower() != orig_q.lower()
+
+        exp_steps = [s for s in steps if s.get("agent") == "Expedientes"]
+        glb_steps = [s for s in steps if s.get("agent") == "ReporteConsolidado"]
+        sub_steps = [s for s in steps if s.get("agent") in ("Expedientes", "ReporteConsolidado")]
+        guard_step = next((s for s in steps if s.get("agent") == "Guardrail"), None)
+        ver_step = next((s for s in steps if s.get("agent") == "Verificador"), None)
+
+        def _live_box(inner: str, badge_html: str = "") -> str:
+            return (
+                '<div class="tip-live-box">'
+                f'<p class="tip-live-title"><span>EN VIVO · ÚLTIMO TURNO</span>{badge_html}</p>'
+                f'{inner}'
+                '</div>'
+            )
+
+        # 01 · Query + Memoria
+        if is_blocked:
+            mem_line = "No incorporada a memoria (bloqueada por guardrail)."
+        elif was_rewritten:
+            mem_line = f'Reescrita → «{esc(rew_short)}»'
+        else:
+            mem_line = f"Consulta autónoma (turno {memory_used}/{MAX_HISTORY_TURNS})."
+        live_boxes[0] = _live_box(
+            f'<p class="tip-live-text"><b>Original:</b> «{esc(orig_short)}»<br>{mem_line}</p>'
         )
-        if was_rewritten:
-            live_01 = f"Reescrita en este turno: {rewritten[:100]}"
+
+        # 02 · Guardrails & Router
         if is_blocked:
             reason = str(last_turn.get("block_reason") or "fuera_de_tema")
-            live_02 = f"Bloqueada en este turno ({reason}) antes de consultar datos."
+            gt = float(guard_step.get("time_seconds", 0.0)) if guard_step else 0.0
+            t_lbl = f" · {gt:.2f}s" if gt > 0 else ""
+            live_boxes[1] = _live_box(
+                f'<p class="tip-live-text">Motivo: <b>{esc(reason)}</b>{t_lbl}. Se detuvo antes de consultar documentos.</p>',
+                '<span class="tip-live-tag tag-amber">BLOQUEADA</span>',
+            )
         else:
-            exp_steps = [s for s in steps if s.get("agent") == "Expedientes"]
-            glb_steps = [s for s in steps if s.get("agent") == "ReporteConsolidado"]
-            total_sub = len(exp_steps) + len(glb_steps)
-            route = "documentos y resumen global" if (exp_steps and glb_steps) else ("resumen global" if glb_steps else "documentos")
-            live_02 = f"Dominio válido · ruta: {route}."
-            live_03 = f"Último turno: {total_sub} sub-consulta(s) hacia {route}."
-            if exp_steps:
-                ret_time = sum(float(s.get("time_seconds", 0.0)) for s in [*exp_steps, *glb_steps])
-                filters = [str(s.get("filter_used")) for s in exp_steps if s.get("filter_used")]
-                fb_steps = [s for s in exp_steps if s.get("feedback_from")]
-                f_note = f"Filtro: {filters[0][:75]}" if filters else "Sin filtro de proyecto"
-                fb_note = f" · {len(fb_steps)} complemento(s) desde resumen global" if fb_steps else ""
-                live_04 = f"{f_note} · {ret_time:.2f}s{fb_note}."
+            n_exp = len(exp_steps)
+            n_glb = len(glb_steps)
+            parts = []
+            if n_exp:
+                parts.append(f"{n_exp} en documentos")
+            if n_glb:
+                parts.append(f"{n_glb} en resumen global")
+            route_txt = " + ".join(parts) if parts else "ruta estándar"
+            live_boxes[1] = _live_box(
+                f'<p class="tip-live-text">Ámbito minero/ambiental válido · ruta: <b>{esc(route_txt)}</b>.</p>',
+                '<span class="tip-live-tag tag-green">APROBADA</span>',
+            )
+
+        # 03 · Decomposer
+        if is_blocked:
+            live_boxes[2] = _live_box(
+                '<p class="tip-live-text">Omitido: la consulta fue bloqueada por el guardrail.</p>'
+            )
+        elif sub_steps:
+            items = []
+            for st_item in sub_steps[:4]:
+                is_fb = bool(st_item.get("feedback_from"))
+                is_doc = st_item.get("agent") == "Expedientes"
+                if is_fb:
+                    tag_cls, tag_lbl = "tip-live-tag tag-amber", "↩ Complemento Documentos"
+                elif is_doc:
+                    tag_cls, tag_lbl = "tip-live-tag", "Documentos"
+                else:
+                    tag_cls, tag_lbl = "tip-live-tag tag-indigo", "Resumen Global"
+                sq_txt = str(st_item.get("query") or "").strip()
+                sq_short = sq_txt[:95] + ("…" if len(sq_txt) > 95 else "")
+                items.append(f'<li><span class="{tag_cls}">{tag_lbl}</span>{esc(sq_short)}</li>')
+            extra_sub = f'<p class="tip-live-text" style="margin-top:4px;color:#94a3b8;">(+{len(sub_steps) - 4} sub-consulta(s) adicional(es))</p>' if len(sub_steps) > 4 else ""
+            live_boxes[2] = _live_box(
+                f'<ol class="tip-live-list">{"".join(items)}</ol>{extra_sub}',
+                f'<span class="tip-live-tag">{len(sub_steps)} sub</span>',
+            )
+        else:
+            live_boxes[2] = _live_box(
+                '<p class="tip-live-text">Sin sub-consultas registradas en este turno.</p>'
+            )
+
+        # 04 · Pre-filtro & Retrieval
+        if is_blocked:
+            live_boxes[3] = _live_box(
+                '<p class="tip-live-text">Omitido: no se ejecutaron búsquedas.</p>'
+            )
+        elif exp_steps:
+            ret_time = sum(float(s.get("time_seconds", 0.0)) for s in sub_steps)
+            filters: List[str] = []
+            for s in exp_steps:
+                fu = str(s.get("filter_used") or "").strip()
+                if fu and fu not in filters:
+                    filters.append(fu)
+            fb_count = sum(1 for s in exp_steps if s.get("feedback_from"))
+            if filters:
+                f_disp = "; ".join(f[:75] + ("…" if len(f) > 75 else "") for f in filters[:2])
+                f_line = f'<b>Filtro:</b> {esc(f_disp)}'
             else:
-                live_04 = "Consulta respondida con el resumen agregado de los 91 proyectos."
-            ver_step = next((s for s in steps if s.get("agent") == "Verificador"), None)
-            if ver_step:
-                audit_status = str(ver_step.get("audit_status") or "verificado")
-                vt = float(ver_step.get("time_seconds", 0.0))
-                live_08 = f"Último turno ({audit_status}, {vt:.2f}s): {str(ver_step.get('answer') or '')}"
+                f_line = "<b>Filtro:</b> Búsqueda abierta (sin restricción de proyecto)"
+            fb_line = f'<br><span class="tip-live-tag tag-amber">↩ {fb_count} complemento(s) desde resumen global</span>' if fb_count else ""
+            live_boxes[3] = _live_box(
+                f'<p class="tip-live-text">{f_line}<br><b>Búsquedas:</b> {len(exp_steps)} en documentos · {ret_time:.2f}s{fb_line}</p>'
+            )
+        else:
+            glb_time = sum(float(s.get("time_seconds", 0.0)) for s in glb_steps)
+            live_boxes[3] = _live_box(
+                f'<p class="tip-live-text">Respondida desde el resumen agregado de los 91 proyectos (sin búsqueda en fragmentos) · {glb_time:.2f}s.</p>'
+            )
+
+        # 05 · LLM Reranker (RankGPT)
+        if is_blocked:
+            live_boxes[4] = _live_box(
+                '<p class="tip-live-text">Omitido: la consulta fue bloqueada.</p>'
+            )
+        else:
+            ranked_chunks = [src for s in exp_steps for src in (s.get("sources") or [])]
+            if ranked_chunks:
+                li_chunks = []
+                for ch in ranked_chunks[:3]:
+                    doc_s = str(ch.get("doc") or "Documento").strip()
+                    doc_short = doc_s[:52] + ("…" if len(doc_s) > 52 else "")
+                    sec_s = str(ch.get("seccion") or "").strip()
+                    sc_s = str(ch.get("score") or "N/A").strip()
+                    sec_part = f" · {esc(sec_s)}" if sec_s else ""
+                    li_chunks.append(f'<li>{esc(doc_short)}{sec_part} (sim {esc(sc_s)})</li>')
+                more_ch = f'<p class="tip-live-text" style="margin-top:4px;color:#94a3b8;">(+{len(ranked_chunks) - 3} más)</p>' if len(ranked_chunks) > 3 else ""
+                live_boxes[4] = _live_box(
+                    f'<ul class="tip-live-list">{"".join(li_chunks)}</ul>{more_ch}',
+                    f'<span class="tip-live-tag">{len(ranked_chunks)} selec.</span>',
+                )
+            elif glb_steps:
+                live_boxes[4] = _live_box(
+                    '<p class="tip-live-text">Omitido: consulta resuelta con el resumen global (sin fragmentos vectoriales).</p>'
+                )
+            else:
+                live_boxes[4] = _live_box(
+                    '<p class="tip-live-text">Sin fragmentos seleccionados en este turno.</p>'
+                )
+
+        # 06 · Metadatos & Fuentes
+        if is_blocked:
+            live_boxes[5] = _live_box(
+                '<p class="tip-live-text">Omitido: sin fuentes adjuntas en consulta bloqueada.</p>'
+            )
+        else:
+            all_sources = last_turn.get("sources") or []
+            seen_keys = set()
+            unique_srcs = []
+            for src in all_sources:
+                doc_s = str(src.get("doc") or "Documento").strip()
+                proy_s = str(src.get("proyecto") or "").strip()
+                key = (doc_s, proy_s)
+                if key not in seen_keys:
+                    seen_keys.add(key)
+                    unique_srcs.append((doc_s, proy_s))
+            if unique_srcs:
+                li_srcs = []
+                for doc_s, proy_s in unique_srcs[:3]:
+                    doc_short = doc_s[:48] + ("…" if len(doc_s) > 48 else "")
+                    proy_part = f" · {esc(proy_s[:34])}" if proy_s else ""
+                    li_srcs.append(f'<li>{esc(doc_short)}{proy_part}</li>')
+                more_src = f'<p class="tip-live-text" style="margin-top:4px;color:#94a3b8;">(+{len(unique_srcs) - 3} documento(s) único(s) más)</p>' if len(unique_srcs) > 3 else ""
+                live_boxes[5] = _live_box(
+                    f'<ul class="tip-live-list">{"".join(li_srcs)}</ul>{more_src}',
+                    f'<span class="tip-live-tag">{len(all_sources)} citas</span>',
+                )
+            else:
+                live_boxes[5] = _live_box(
+                    '<p class="tip-live-text">Sin documentos citados en este turno.</p>'
+                )
+
+        # 07 · Síntesis
+        if is_blocked:
+            live_boxes[6] = _live_box(
+                '<p class="tip-live-text">Omitido: se retornó mensaje directo de resguardo.</p>'
+            )
+        else:
+            engine = "gpt-4o (síntesis multi-insumo)" if len(sub_steps) > 1 else "gpt-4o-mini (respuesta directa)"
+            rag_ans = str(last_turn.get("rag_answer") or "")
+            word_count = len(rag_ans.split())
+            total_t = sum(float(s.get("time_seconds", 0.0)) for s in [*sub_steps, *([ver_step] if ver_step else [])])
+            live_boxes[6] = _live_box(
+                f'<p class="tip-live-text"><b>Motor:</b> {esc(engine)}<br><b>Extensión:</b> ~{word_count} palabras · <b>Tiempo pasos:</b> {total_t:.2f}s</p>'
+            )
+
+        # 08 · Verificador de Evidencia
+        if is_blocked:
+            live_boxes[7] = _live_box(
+                '<p class="tip-live-text">Omitido: la consulta no llegó a generación ni auditoría.</p>'
+            )
+        elif ver_step:
+            audit_status = str(ver_step.get("audit_status") or "verificado").strip().lower()
+            vt = float(ver_step.get("time_seconds", 0.0))
+            ver_summary = str(ver_step.get("answer") or "Validación aplicada.").strip()
+            v_cls = "tip-live-tag tag-indigo" if audit_status == "corregido" else "tip-live-tag tag-green"
+            v_lbl = "CORREGIDO" if audit_status == "corregido" else "VERIFICADO"
+            live_boxes[7] = _live_box(
+                f'<p class="tip-live-text">{esc(ver_summary)}</p>',
+                f'<span class="{v_cls}">{v_lbl} · {vt:.2f}s</span>',
+            )
+        else:
+            live_boxes[7] = _live_box(
+                '<p class="tip-live-text">Sin reporte de auditoría registrado en este turno.</p>'
+            )
 
     specs = [
         (
             "2.6316%", "12.9808%", "tip-down", "tip-align-left",
             "01 · Query + Memoria",
             "Interpreta preguntas de seguimiento (como «¿y en qué región está?») usando el historial reciente y las transforma en una consulta autónoma antes de buscar.",
-            live_01,
         ),
         (
             "27.1930%", "12.9808%", "tip-down", "tip-align-center",
             "02 · Guardrails & Router",
             "Valida que la pregunta pertenezca al ámbito minero y ambiental usando el catálogo real de 91 proyectos, frena prompt injections y decide si ir a documentos o al resumen global.",
-            live_02,
         ),
         (
             "51.7544%", "12.9808%", "tip-down", "tip-align-center",
             "03 · Decomposer",
             "Divide preguntas compuestas en hasta 3 sub-consultas paralelas (por ejemplo, una global y otra técnica) heredando el filtro del proyecto para no mezclar faenas.",
-            live_03,
         ),
         (
             "76.3158%", "12.9808%", "tip-down", "tip-align-right",
             "04 · Pre-filtro & Retrieval (k=20/25)",
             "Pre-filtra por proyecto, región o estado (protegiendo proyectos Interregional) con respaldo automático si hay menos de 3 coincidencias, y complementa con documentos si el resumen global queda corto.",
-            live_04,
         ),
         (
             "2.6316%", "58.6538%", "tip-up", "tip-align-left",
             "05 · LLM Reranker (RankGPT)",
             "Evalúa semánticamente los primeros 20 fragmentos recuperados con gpt-4o-mini y selecciona solo los 2 a 6 pasajes más útiles y no redundantes para reducir ruido y alucinaciones.",
-            live_05,
         ),
         (
             "27.1930%", "58.6538%", "tip-up", "tip-align-center",
             "06 · Metadatos & Fuentes",
             "Adjunta el nombre real del documento origen (ej. Anexo Participación Ciudadana, Oficio DGA, Resolución), titular y RCA, diferenciando observaciones ciudadanas (PAC) de autoridad o titular.",
-            live_06,
         ),
         (
             "51.7544%", "58.6538%", "tip-up", "tip-align-center",
             "07 · Síntesis",
             "Integra los insumos paralelos y el hilo de la conversación en una respuesta ejecutiva clara en español, conservando cifras, fechas y atribuciones exactas.",
-            live_07,
         ),
         (
             "76.3158%", "58.6538%", "tip-up", "tip-align-right",
             "08 · Verificador de Evidencia",
             "Audita el borrador frente a las fuentes recuperadas para detectar y corregir discrepancias en cifras, fechas o atribuciones, y limpia cualquier jerga técnica interna (Zero-Leak).",
-            live_08,
         ),
     ]
 
     hotspots = []
-    for left, top, v_cls, h_cls, head, body, tech in specs:
+    for idx, (left, top, v_cls, h_cls, head, body) in enumerate(specs):
+        detail_html = live_boxes[idx] if live_boxes[idx] is not None else f'<p class="tip-tech">{esc(static_notes[idx])}</p>'
         hotspots.append(
-            f'<div class="svg-hotspot" tabindex="0" aria-label="{html.escape(head, quote=True)}" '
+            f'<div class="svg-hotspot" tabindex="0" aria-label="{esc(head)}" '
             f'style="left:{left};top:{top};width:21.0526%;height:26.9231%;">'
             f'<div class="flow-tip {v_cls} {h_cls}">'
-            f'<p class="tip-head">{html.escape(head)}</p>'
-            f'<p class="tip-body">{html.escape(body)}</p>'
-            f'<p class="tip-tech">{html.escape(tech)}</p>'
+            f'<p class="tip-head">{esc(head)}</p>'
+            f'<p class="tip-body">{esc(body)}</p>'
+            f'{detail_html}'
             '</div></div>'
         )
     return "".join(hotspots)
@@ -1245,7 +1545,7 @@ with tab_rag:
 
     with col_presets:
         with st.container(key="presets_card"):
-            st.markdown('<p class="query-box-label">🚨 Selecciona una consulta de contingencia / ejemplo</p>', unsafe_allow_html=True)
+            st.markdown('<p class="query-box-label"><span class="step-pill-badge">Paso 1</span> Selecciona una consulta de contingencia o ejemplo</p>', unsafe_allow_html=True)
             selected_profile = st.segmented_control(
                 label="Perfil de consulta",
                 options=profile_options,
@@ -1269,7 +1569,7 @@ with tab_rag:
                     label_visibility="collapsed",
                 )
                 preset_clicked = st.form_submit_button(
-                    "Ejecutar consulta seleccionada",
+                    "Paso 2 · Ejecutar consulta seleccionada",
                     icon=":material/play_arrow:",
                     type="primary",
                     width="stretch",
@@ -1278,7 +1578,7 @@ with tab_rag:
 
     with col_custom:
         with st.form("custom_query_form", clear_on_submit=False):
-            st.markdown('<p class="query-box-label">✍️ O escribe tu propia pregunta</p>', unsafe_allow_html=True)
+            st.markdown('<p class="query-box-label"><span class="step-pill-badge step-pill-secondary">O escribe</span> Tu propia pregunta libre</p>', unsafe_allow_html=True)
             custom_q = st.text_input(
                 label="Escribe tu pregunta sobre el SEIA:",
                 key="custom_query_input",
@@ -1292,7 +1592,7 @@ with tab_rag:
                 label_visibility="collapsed",
             )
             custom_clicked = st.form_submit_button(
-                "Consultar mi pregunta",
+                "Paso 2 · Consultar mi pregunta",
                 icon=":material/send:",
                 width="stretch",
                 disabled=memory_exhausted,
@@ -1528,9 +1828,12 @@ with tab_rag:
         with col_norag:
             st.markdown(
                 '<div class="compare-panel">'
-                '<div class="panel-header" style="background:#fff9f9;">'
+                '<div class="panel-header panel-header-norag">'
+                '<div class="panel-header-left">'
                 '<span class="panel-badge badge-norag">SIN RAG</span>'
-                '<span class="panel-header-label" style="color:#8B1A1A;">Modelo sin acceso a expedientes</span>'
+                '<span class="panel-header-label" style="color:#7f1d1d;">Modelo base sin documentos</span>'
+                '</div>'
+                '<span class="panel-header-sub">Solo conocimiento general</span>'
                 '</div>'
                 f'<div class="panel-body">{norag_turns_html}</div>'
                 '</div>',
@@ -1540,9 +1843,12 @@ with tab_rag:
         with col_rag:
             st.markdown(
                 '<div class="compare-panel">'
-                '<div class="panel-header" style="background:#F4F9FF;">'
+                '<div class="panel-header panel-header-rag">'
+                '<div class="panel-header-left">'
                 '<span class="panel-badge badge-rag">CON RAG</span>'
-                '<span class="panel-header-label" style="color:#0C447C;">Respuesta verificada con fuentes reales</span>'
+                '<span class="panel-header-label" style="color:#1e3a8a;">Respuesta verificada con fuentes reales</span>'
+                '</div>'
+                '<span class="panel-header-sub">Documentos + citas trazables</span>'
                 '</div>'
                 f'<div class="panel-body">{rag_turns_html}</div>'
                 '</div>',
@@ -1555,9 +1861,12 @@ with tab_rag:
         with col_norag:
             st.markdown(
                 '<div class="compare-panel">'
-                '<div class="panel-header" style="background:#fff9f9;">'
+                '<div class="panel-header panel-header-norag">'
+                '<div class="panel-header-left">'
                 '<span class="panel-badge badge-norag">SIN RAG</span>'
-                '<span class="panel-header-label" style="color:#8B1A1A;">Modelo sin acceso a expedientes</span>'
+                '<span class="panel-header-label" style="color:#7f1d1d;">Modelo base sin documentos</span>'
+                '</div>'
+                '<span class="panel-header-sub">Solo conocimiento general</span>'
                 '</div>'
                 '<div class="panel-body" style="justify-content:center; align-items:center; color:#9ca3af; font-size:11.5px; text-align:center;">'
                 'Selecciona un caso de contingencia / ejemplo o escribe tu propia pregunta arriba para comparar en vivo'
@@ -1567,12 +1876,15 @@ with tab_rag:
         with col_rag:
             st.markdown(
                 '<div class="compare-panel">'
-                '<div class="panel-header" style="background:#F4F9FF;">'
+                '<div class="panel-header panel-header-rag">'
+                '<div class="panel-header-left">'
                 '<span class="panel-badge badge-rag">CON RAG</span>'
-                '<span class="panel-header-label" style="color:#0C447C;">Respuesta verificada con fuentes reales</span>'
+                '<span class="panel-header-label" style="color:#1e3a8a;">Respuesta verificada con fuentes reales</span>'
+                '</div>'
+                '<span class="panel-header-sub">Documentos + citas trazables</span>'
                 '</div>'
                 '<div class="panel-body" style="justify-content:center; align-items:center; color:#9ca3af; font-size:11.5px; text-align:center;">'
-                'La respuesta fundamentada, verificada y con citas reales de los expedientes aparecerá aquí en vivo'
+                'La respuesta fundamentada, verificada y con citas reales de los documentos aparecerá aquí en vivo'
                 '</div></div>',
                 unsafe_allow_html=True,
             )
