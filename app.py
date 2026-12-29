@@ -418,47 +418,39 @@ html, body, [class*="css"], button, input, select, textarea {
     padding: 0;
     box-shadow: none;
 }
-/* Dropdown: salto de línea limpio en valor seleccionado y en opciones abiertas */
-.st-key-preset_selector [data-baseweb="select"] > div {
-    height: auto !important;
-    min-height: 44px !important;
-    padding-top: 7px !important;
-    padding-bottom: 7px !important;
-    align-items: center !important;
+/* Lista de preguntas: texto completo con salto de línea natural (sin truncar) */
+.st-key-preset_selector [role="radiogroup"] {
+    gap: 6px !important;
+    width: 100%;
 }
-.st-key-preset_selector [data-baseweb="select"] > div > div:first-child,
-.st-key-preset_selector [data-baseweb="select"] > div > div:first-child > div {
-    white-space: normal !important;
-    overflow: visible !important;
-    text-overflow: unset !important;
-    height: auto !important;
-    line-height: 1.42 !important;
-    word-break: break-word !important;
-}
-[data-testid="stSelectboxVirtualDropdown"] > div {
-    height: auto !important;
-    max-height: 440px !important;
-    overflow-y: auto !important;
-}
-[data-testid="stSelectboxVirtualDropdown"] > div > div {
-    height: auto !important;
-}
-[data-testid="stSelectboxVirtualDropdown"] li[role="option"] {
-    position: static !important;
-    top: auto !important;
-    height: auto !important;
-    min-height: 36px !important;
-    white-space: normal !important;
-    line-height: 1.42 !important;
-    padding: 9px 12px !important;
-    border-bottom: 1px solid #f1f5f9 !important;
+.st-key-preset_selector [role="radiogroup"] > label {
+    width: 100%;
+    margin: 0 !important;
+    padding: 8px 11px !important;
+    border: 1px solid #e5e7eb;
+    border-radius: 10px;
+    background: #f8fafc;
     align-items: flex-start !important;
+    transition: border-color 0.15s ease, background 0.15s ease;
 }
-[data-testid="stSelectboxVirtualDropdown"] li[role="option"] * {
+.st-key-preset_selector [role="radiogroup"] > label:hover {
+    border-color: #93c5fd;
+    background: #eff6ff;
+}
+.st-key-preset_selector [role="radiogroup"] > label:has(input:checked) {
+    border-color: #2563eb;
+    background: #eff6ff;
+    box-shadow: 0 0 0 1px #2563eb inset;
+}
+.st-key-preset_selector [role="radiogroup"] > label p,
+.st-key-preset_selector [role="radiogroup"] > label div {
     white-space: normal !important;
     overflow: visible !important;
     text-overflow: unset !important;
     word-break: break-word !important;
+    font-size: 12.5px !important;
+    line-height: 1.42 !important;
+    color: #1f2937;
 }
 
 /* Flujo RAG SVG con flechas y lazos de retroalimentación */
@@ -1640,15 +1632,17 @@ with tab_rag:
                 p for p in personas if f"{p['emoji']} {p['nombre']}" == active_profile_label
             )
             profile_questions = [item["q"] for item in active_persona["preguntas"]]
+            profile_idx = profile_options.index(active_profile_label)
             with st.form("preset_query_form", clear_on_submit=False, border=False):
-                selected_q = st.selectbox(
-                    label="Preguntas del perfil seleccionado",
-                    options=profile_questions,
-                    index=0,
-                    key="preset_selector",
-                    disabled=memory_exhausted,
-                    label_visibility="collapsed",
-                )
+                with st.container(key="preset_selector"):
+                    selected_q = st.radio(
+                        label="Preguntas del perfil seleccionado",
+                        options=profile_questions,
+                        index=0,
+                        key=f"preset_radio_{profile_idx}",
+                        disabled=memory_exhausted,
+                        label_visibility="collapsed",
+                    )
                 preset_clicked = st.form_submit_button(
                     "Paso 2 · Ejecutar consulta seleccionada",
                     icon=":material/play_arrow:",
