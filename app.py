@@ -346,86 +346,77 @@ html, body, [class*="css"], button, input, select, textarea {
     padding: 2px 6px; border-radius: 4px; white-space: nowrap;
 }
 
-/* Diagrama de flujo conectado con retroalimentación */
+/* Flujo RAG paso a paso (estilo V1 adaptado a V2) */
 .flow-panel {
     background: #ffffff; border: 1px solid #e5e7eb; border-radius: 16px;
-    padding: 18px 20px; margin-top: 14px; box-shadow: 0 1px 3px 0 rgba(0,0,0,0.05);
+    padding: 16px 20px; margin-top: 14px; box-shadow: 0 1px 3px 0 rgba(0,0,0,0.05);
 }
 .flow-label {
     font-size: 11px; font-weight: 700; color: #374151;
-    letter-spacing: 0.08em; text-transform: uppercase; margin-bottom: 14px;
+    letter-spacing: 0.08em; text-transform: uppercase; margin-bottom: 12px;
     display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;
 }
 .flow-legend { font-size: 9.5px; font-weight: 500; text-transform: none; letter-spacing: 0; color: #6b7280; }
-.flow-grid {
-    display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
+.flow-steps-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 10px;
 }
-.flow-branch {
-    display: flex; flex-direction: column; gap: 8px; flex: 1.35 1 250px; min-width: 220px;
+@media (max-width: 960px) {
+    .flow-steps-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
-.flow-arrow {
-    color: #94a3b8; font-size: 15px; font-weight: 700; padding: 0 2px; flex: 0 0 auto; text-align: center;
+@media (max-width: 560px) {
+    .flow-steps-grid { grid-template-columns: 1fr; }
 }
-.flow-arrow-active { color: #2563eb; }
-.flow-node {
-    border: 1px solid #e5e7eb; border-radius: 12px; padding: 10px 12px;
-    background: #f9fafb; flex: 1 1 145px; min-width: 135px;
-    transition: all 0.2s ease;
+.step-box {
+    border: 1px solid #e5e7eb; border-radius: 11px; padding: 10px 12px;
+    background: #f9fafb; min-height: 92px; transition: all 0.2s ease;
+    display: flex; flex-direction: column;
 }
-.flow-node.node-active {
-    border-color: #3b82f6; background: #eff6ff;
-    box-shadow: 0 4px 10px -2px rgba(37,99,235,0.12);
+.step-box.active-step {
+    border-color: #3b82f6; background: #f0f6ff;
+    box-shadow: 0 3px 8px -2px rgba(37,99,235,0.10);
 }
-.flow-node.node-blocked {
+.step-box.blocked-step {
     border-color: #f59e0b; background: #fffbeb;
-    box-shadow: 0 4px 10px -2px rgba(245,158,11,0.15);
+    box-shadow: 0 3px 8px -2px rgba(245,158,11,0.12);
 }
-.flow-node.node-verified {
+.step-box.verified-step {
     border-color: #16a34a; background: #f0fdf4;
-    box-shadow: 0 4px 10px -2px rgba(22,163,74,0.12);
+    box-shadow: 0 3px 8px -2px rgba(22,163,74,0.10);
 }
-.flow-node.node-corrected {
+.step-box.corrected-step {
     border-color: #6366f1; background: #eef2ff;
-    box-shadow: 0 4px 10px -2px rgba(99,102,241,0.14);
+    box-shadow: 0 3px 8px -2px rgba(99,102,241,0.12);
 }
-.node-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 3px; gap: 4px; }
-.node-num { font-size: 9.5px; font-weight: 700; color: #9ca3af; }
-.node-active .node-num { color: #2563eb; }
-.node-blocked .node-num { color: #d97706; }
-.node-verified .node-num { color: #15803d; }
-.node-corrected .node-num { color: #4f46e5; }
-.node-time { font-size: 9px; font-weight: 600; color: #64748b; background: #ffffff; border: 1px solid #e2e8f0; border-radius: 999px; padding: 1px 6px; }
-.node-name { font-size: 11px; font-weight: 700; color: #111827; margin: 0 0 3px 0; }
-.node-active .node-name { color: #1e40af; }
-.node-blocked .node-name { color: #92400e; }
-.node-verified .node-name { color: #166534; }
-.node-corrected .node-name { color: #3730a3; }
-.node-detail { font-size: 9.5px; color: #4b5563; line-height: 1.4; margin: 0; }
-.node-chip {
+.step-top {
+    display: flex; justify-content: space-between; align-items: center;
+    gap: 6px; margin-bottom: 4px;
+}
+.step-num { font-size: 10px; font-weight: 700; color: #9ca3af; }
+.step-box.active-step .step-num { color: #2563eb; }
+.step-box.blocked-step .step-num { color: #d97706; }
+.step-box.verified-step .step-num { color: #15803d; }
+.step-box.corrected-step .step-num { color: #4f46e5; }
+.step-meta-right { display: inline-flex; align-items: center; gap: 5px; }
+.step-time {
+    font-size: 9px; font-weight: 600; color: #64748b; background: #ffffff;
+    border: 1px solid #e2e8f0; border-radius: 999px; padding: 1px 6px;
+}
+.step-arrow { font-size: 11px; font-weight: 700; color: #cbd5e1; }
+.step-box.active-step .step-arrow { color: #3b82f6; }
+.step-box.verified-step .step-arrow { color: #16a34a; }
+.step-box.corrected-step .step-arrow { color: #6366f1; }
+.step-name { font-size: 11.5px; font-weight: 700; color: #111827; margin: 0 0 3px 0; }
+.step-box.active-step .step-name { color: #1d4ed8; }
+.step-box.blocked-step .step-name { color: #92400e; }
+.step-box.verified-step .step-name { color: #166534; }
+.step-box.corrected-step .step-name { color: #3730a3; }
+.step-detail { font-size: 9.8px; color: #4b5563; line-height: 1.45; margin: 0; }
+.chunk-preview {
     margin-top: 6px; font-size: 8.8px; background: #dbeafe; color: #1e3a8a;
-    border-radius: 6px; padding: 4px 7px; line-height: 1.35; font-weight: 500;
+    border-radius: 6px; padding: 4px 7px; line-height: 1.38; font-weight: 500;
     word-break: break-word;
-}
-.feedback-bridge {
-    border: 1px dashed #cbd5e1; border-radius: 8px; padding: 4px 8px;
-    font-size: 9px; color: #64748b; background: #f8fafc; text-align: center;
-}
-.feedback-bridge.fb-active {
-    border-color: #d97706; color: #92400e; background: #fffbeb; font-weight: 700;
-}
-.loop-row {
-    display: flex; align-items: center; justify-content: center; gap: 10px;
-    margin-top: 10px; padding-top: 10px; border-top: 1px dashed #e5e7eb;
-    font-size: 9.5px; color: #64748b; flex-wrap: wrap;
-}
-.loop-pill {
-    padding: 3px 10px; border-radius: 999px; border: 1px solid #e2e8f0; background: #f8fafc;
-}
-.loop-pill.loop-on {
-    border-color: #93c5fd; background: #eff6ff; color: #1e40af; font-weight: 600;
-}
-.loop-pill.loop-fb-on {
-    border-color: #fcd34d; background: #fffbeb; color: #92400e; font-weight: 600;
 }
 
 /* Evaluación y footer */
@@ -481,34 +472,89 @@ html, body, [class*="css"], button, input, select, textarea {
 """, unsafe_allow_html=True)
 
 
-# ── Helpers de renderizado del Diagrama Conectado con Retroalimentación ──────
+# ── Helper de renderizado del Flujo RAG paso a paso (01–08) ──────────────────
 
-def _render_connected_flow(last_turn: Optional[Dict[str, Any]], memory_used: int) -> None:
-    """Renderiza el diagrama de flujo conectado con lazos de retroalimentación."""
+def _step_card_html(
+    num: str,
+    name: str,
+    detail: str,
+    css_class: str = "step-box",
+    indicator: str = "→",
+    time_seconds: Optional[float] = None,
+    preview_html: str = "",
+) -> str:
+    """Construye una tarjeta individual del pipeline paso a paso."""
+    time_badge = (
+        f'<span class="step-time">{float(time_seconds):.2f}s</span>'
+        if time_seconds is not None
+        else ""
+    )
+    return (
+        f'<div class="{css_class}">'
+        '<div class="step-top">'
+        f'<span class="step-num">{num}</span>'
+        f'<span class="step-meta-right">{time_badge}<span class="step-arrow">{indicator}</span></span>'
+        '</div>'
+        f'<p class="step-name">{name}</p>'
+        f'<p class="step-detail">{detail}</p>'
+        f'{preview_html}'
+        '</div>'
+    )
+
+
+def _render_pipeline_steps(last_turn: Optional[Dict[str, Any]], memory_used: int) -> None:
+    """Renderiza el pipeline lineal paso a paso (01 a 08) al estilo V1 adaptado a V2."""
     if not last_turn:
+        cards = [
+            _step_card_html(
+                "01",
+                "Query + Memoria",
+                f"Contextualiza preguntas de seguimiento (máx. {MAX_HISTORY_TURNS} preguntas)",
+            ),
+            _step_card_html(
+                "02",
+                "Guardrails & Router",
+                "Valida dominio SEIA (91 proyectos) y bloquea consultas fuera de tema",
+            ),
+            _step_card_html(
+                "03",
+                "Decomposer",
+                "Divide preguntas complejas en sub-consultas paralelas",
+            ),
+            _step_card_html(
+                "04",
+                "Pre-filtro & Retrieval (k=20/25)",
+                "Filtra por proyecto/región y busca en LanceDB (149k fragmentos) o resumen global",
+            ),
+            _step_card_html(
+                "05",
+                "LLM Reranker (RankGPT)",
+                "Evalúa los fragmentos recuperados y selecciona los 2–6 más útiles",
+            ),
+            _step_card_html(
+                "06",
+                "Metadatos y Atribución",
+                "Adjunta proyecto, titular, RCA y documento real (PAC / autoridad / titular)",
+            ),
+            _step_card_html(
+                "07",
+                "Síntesis",
+                "Integra memoria, contexto e insumos en una respuesta clara y citada",
+            ),
+            _step_card_html(
+                "08",
+                "Verificador de Evidencia",
+                "Contrasta cifras y nombres contra las fuentes y elimina jerga interna",
+                indicator="✓",
+            ),
+        ]
         st.markdown(
             '<div class="flow-panel">'
             '<div class="flow-label">'
-            '<span>Flujo de análisis documental — arquitectura conectada con retroalimentación</span>'
-            '<span class="flow-legend">Envía una consulta para ver el recorrido en vivo</span>'
+            '<span>Flujo RAG Agéntico — cómo se construye la respuesta</span>'
+            '<span class="flow-legend">Envía una consulta para ver cada paso en vivo</span>'
             '</div>'
-            '<div class="flow-grid">'
-            f'<div class="flow-node"><div class="node-top"><span class="node-num">01</span></div><p class="node-name">Consulta + Memoria</p><p class="node-detail">Contextualiza seguimientos (máx. {MAX_HISTORY_TURNS} preguntas)</p></div>'
-            '<div class="flow-arrow">→</div>'
-            '<div class="flow-node"><div class="node-top"><span class="node-num">02</span></div><p class="node-name">Guardrails & Enrutador</p><p class="node-detail">Catálogo real de 91 proyectos + descomposición</p></div>'
-            '<div class="flow-arrow">→</div>'
-            '<div class="flow-branch">'
-            '<div class="flow-node"><div class="node-top"><span class="node-num">03A</span></div><p class="node-name">Búsqueda en Expedientes</p><p class="node-detail">Pre-filtro por proyecto/región (k=20) + RankGPT</p></div>'
-            '<div class="feedback-bridge">↩ Si el consolidado no basta, retroalimenta a Expedientes</div>'
-            '<div class="flow-node"><div class="node-top"><span class="node-num">03B</span></div><p class="node-name">Reporte Consolidado</p><p class="node-detail">Visión transversal del portafolio completo</p></div>'
-            '</div>'
-            '<div class="flow-arrow">→</div>'
-            '<div class="flow-node"><div class="node-top"><span class="node-num">04</span></div><p class="node-name">Síntesis</p><p class="node-detail">Integra hallazgos y atribuye fuente</p></div>'
-            '<div class="flow-arrow">⇄</div>'
-            '<div class="flow-node"><div class="node-top"><span class="node-num">05</span></div><p class="node-name">Verificador de Evidencia</p><p class="node-detail">Contrasta cifras y aplica Zero-Leak</p></div>'
-            '<div class="flow-arrow">→</div>'
-            '<div class="flow-node"><div class="node-top"><span class="node-num">OUT</span></div><p class="node-name">Respuesta Final</p><p class="node-detail">Con citas reales de archivo origen</p></div>'
-            '</div>'
+            f'<div class="flow-steps-grid">{"".join(cards)}</div>'
             '</div>',
             unsafe_allow_html=True,
         )
@@ -527,120 +573,186 @@ def _render_connected_flow(last_turn: Optional[Dict[str, Any]], memory_used: int
     ver_step = next((s for s in steps if s.get("agent") == "Verificador"), None)
     guard_step = next((s for s in steps if s.get("agent") == "Guardrail"), None)
     fb_steps = [s for s in exp_steps if s.get("feedback_from")]
+    total_sub = len(exp_steps) + len(glb_steps)
 
-    # Estados CSS de cada nodo
-    n1_cls = "flow-node node-active"
-    n2_cls = "flow-node node-blocked" if is_blocked else "flow-node node-active"
-    n3a_cls = "flow-node node-active" if exp_steps else "flow-node"
-    n3b_cls = "flow-node node-active" if glb_steps else "flow-node"
-    fb_cls = "feedback-bridge fb-active" if fb_steps else "feedback-bridge"
-    n4_cls = "flow-node" if is_blocked else "flow-node node-active"
-    if is_blocked or not ver_step:
-        n5_cls = "flow-node"
-        n5_detail = "Omitido por bloqueo preventivo" if is_blocked else "Sin auditoría"
-        n5_time = ""
-    else:
-        audit_status = str(ver_step.get("audit_status") or "verificado")
-        n5_cls = "flow-node node-corrected" if audit_status == "corregido" else "flow-node node-verified"
-        prefix = "Corregido" if audit_status == "corregido" else "Verificado"
-        n5_detail = f"{prefix}: {html.escape(str(ver_step.get('answer') or ''))}"
-        n5_time = f'<span class="node-time">{float(ver_step.get("time_seconds", 0.0)):.2f}s</span>'
-    nout_cls = "flow-node node-blocked" if is_blocked else "flow-node node-verified"
-
-    n1_chip = (
-        f'<div class="node-chip">Reescrita: {html.escape(rewritten[:95])}</div>'
+    # 01 Query + Memoria
+    s1_preview = (
+        f'<div class="chunk-preview">🧠 {html.escape(rewritten[:95])}</div>'
         if was_rewritten
         else ""
     )
+    c1 = _step_card_html(
+        "01",
+        "Query + Memoria",
+        f"Memoria activa ({memory_used}/{MAX_HISTORY_TURNS} preguntas)",
+        css_class="step-box active-step",
+        preview_html=s1_preview,
+    )
+
+    # 02 Guardrails & Router
     if is_blocked:
         reason = html.escape(str(last_turn.get("block_reason") or "fuera_de_tema"))
-        n2_detail = f"Bloqueado ({reason}) antes de consultar expedientes"
-        n2_time = (
-            f'<span class="node-time">{float(guard_step.get("time_seconds", 0.0)):.2f}s</span>'
-            if guard_step
-            else ""
+        guard_t = float(guard_step.get("time_seconds", 0.0)) if guard_step else None
+        c2 = _step_card_html(
+            "02",
+            "Guardrails & Router",
+            f"🛡️ Bloqueado ({reason}) antes de consultar expedientes",
+            css_class="step-box blocked-step",
+            time_seconds=guard_t,
         )
     else:
-        n2_detail = f"Dominio válido · {len(exp_steps) + len(glb_steps)} sub-consulta(s)"
-        n2_time = ""
+        c2 = _step_card_html(
+            "02",
+            "Guardrails & Router",
+            "✅ Dominio SEIA válido · consulta enrutada correctamente",
+            css_class="step-box active-step",
+        )
 
-    if exp_steps:
-        exp_time = sum(float(s.get("time_seconds", 0.0)) for s in exp_steps)
-        n3a_time = f'<span class="node-time">{exp_time:.2f}s</span>'
-        filters = [str(s.get("filter_used")) for s in exp_steps if s.get("filter_used")]
-        n_sources = sum(len(s.get("sources") or []) for s in exp_steps)
-        n3a_detail = f"{len(exp_steps)} búsqueda(s) (k=20 + RankGPT) · {n_sources} fuente(s)"
-        n3a_chip = (
-            f'<div class="node-chip">Filtro: {html.escape(filters[0][:90])}</div>'
-            if filters
-            else ""
+    # 03 Decomposer
+    if is_blocked:
+        c3 = _step_card_html(
+            "03",
+            "Decomposer",
+            "Omitido por bloqueo preventivo",
         )
     else:
-        n3a_time = ""
-        n3a_detail = "No requerida en este turno"
-        n3a_chip = ""
-
-    if glb_steps:
-        glb_time = sum(float(s.get("time_seconds", 0.0)) for s in glb_steps)
-        n3b_time = f'<span class="node-time">{glb_time:.2f}s</span>'
-        n3b_detail = f"{len(glb_steps)} lectura(s) del portafolio consolidado"
-    else:
-        n3b_time = ""
-        n3b_detail = "No requerida en este turno"
-
-    fb_label = (
-        f"↩ Retroalimentación activada: {len(fb_steps)} consulta(s) complementada(s) en Expedientes"
-        if fb_steps
-        else "↩ Si el consolidado no basta, retroalimenta a Expedientes"
-    )
-    n4_detail = (
-        "No ejecutada por bloqueo"
-        if is_blocked
-        else (
-            f"Integró {len(exp_steps) + len(glb_steps)} fuente(s) de evidencia"
-            if (len(exp_steps) + len(glb_steps)) > 1
-            else "Consolidación directa con atribución de origen"
+        if exp_steps and glb_steps:
+            target_label = "expedientes y resumen global"
+        elif glb_steps:
+            target_label = "resumen global"
+        else:
+            target_label = "expedientes"
+        c3 = _step_card_html(
+            "03",
+            "Decomposer",
+            f"{total_sub} sub-consulta(s) en paralelo ({target_label})",
+            css_class="step-box active-step",
         )
-    )
-    nout_detail = (
-        "Aviso de ámbito/seguridad (no consume memoria)"
-        if is_blocked
-        else f"Entregada con {len(last_turn.get('sources') or [])} cita(s) trazable(s)"
-    )
 
-    arr_main = "flow-arrow" if is_blocked else "flow-arrow flow-arrow-active"
-    loop_fb_cls = "loop-pill loop-fb-on" if fb_steps else "loop-pill"
-    loop_ver_cls = "loop-pill loop-on" if (not is_blocked and ver_step) else "loop-pill"
-    loop_mem_cls = "loop-pill loop-on" if was_rewritten else "loop-pill"
+    # 04 Pre-filtro & Retrieval (k=20/25)
+    if is_blocked:
+        c4 = _step_card_html(
+            "04",
+            "Pre-filtro & Retrieval (k=20/25)",
+            "No ejecutado (consulta interceptada)",
+        )
+    else:
+        ret_time = sum(float(s.get("time_seconds", 0.0)) for s in [*exp_steps, *glb_steps])
+        if exp_steps:
+            n_exp_sources = sum(len(s.get("sources") or []) for s in exp_steps)
+            s4_detail = f"{len(exp_steps)} búsqueda(s) en expedientes · {n_exp_sources} fuente(s)"
+            if fb_steps:
+                s4_detail += " · complementó resumen global"
+            preview_lines: List[str] = []
+            filters = [str(s.get("filter_used")) for s in exp_steps if s.get("filter_used")]
+            if filters:
+                preview_lines.append(f"Filtro: {html.escape(filters[0][:85])}")
+            exp_sources = [src for s in exp_steps for src in (s.get("sources") or [])]
+            for src in exp_sources[:2]:
+                doc_lbl = html.escape(str(src.get("doc") or "Expediente")[:58])
+                sec_lbl = html.escape(str(src.get("seccion") or ""))
+                sc_lbl = html.escape(str(src.get("score") or ""))
+                preview_lines.append(f"{doc_lbl} · {sec_lbl} · sim {sc_lbl}")
+            s4_preview = (
+                f'<div class="chunk-preview">{"<br>".join(preview_lines)}</div>'
+                if preview_lines
+                else ""
+            )
+        else:
+            s4_detail = "Lectura directa del resumen agregado del portafolio (91 proyectos)"
+            s4_preview = ""
+        c4 = _step_card_html(
+            "04",
+            "Pre-filtro & Retrieval (k=20/25)",
+            s4_detail,
+            css_class="step-box active-step",
+            time_seconds=ret_time,
+            preview_html=s4_preview,
+        )
+
+    # 05 LLM Reranker (RankGPT)
+    if not is_blocked and exp_steps:
+        c5 = _step_card_html(
+            "05",
+            "LLM Reranker (RankGPT)",
+            "RankGPT priorizó los fragmentos más relevantes y descartó ruido",
+            css_class="step-box active-step",
+        )
+    else:
+        c5 = _step_card_html(
+            "05",
+            "LLM Reranker (RankGPT)",
+            "Omitido por bloqueo" if is_blocked else "No requerido (consulta sobre resumen global del portafolio)",
+        )
+
+    # 06 Metadatos y Atribución
+    if not is_blocked:
+        n_total_sources = len(last_turn.get("sources") or [])
+        c6 = _step_card_html(
+            "06",
+            "Metadatos y Atribución",
+            f"{n_total_sources} fuente(s) trazable(s) con documento real y atribución",
+            css_class="step-box active-step",
+        )
+    else:
+        c6 = _step_card_html(
+            "06",
+            "Metadatos y Atribución",
+            "Omitido por bloqueo",
+        )
+
+    # 07 Síntesis
+    if not is_blocked:
+        s7_detail = (
+            f"Integró {total_sub} insumo(s) manteniendo cifras, fechas y citas"
+            if total_sub > 1
+            else "Consolidación directa manteniendo cifras y citas"
+        )
+        c7 = _step_card_html(
+            "07",
+            "Síntesis",
+            s7_detail,
+            css_class="step-box active-step",
+        )
+    else:
+        c7 = _step_card_html(
+            "07",
+            "Síntesis",
+            "Aviso de ámbito/seguridad (no consume memoria)",
+        )
+
+    # 08 Verificador de Evidencia
+    if not is_blocked and ver_step:
+        audit_status = str(ver_step.get("audit_status") or "verificado")
+        is_corrected = audit_status == "corregido"
+        s8_cls = "step-box corrected-step" if is_corrected else "step-box verified-step"
+        s8_detail = "🔧 Corregido contra evidencia" if is_corrected else "✅ Verificado contra evidencia"
+        ver_summary = html.escape(str(ver_step.get("answer") or ""))
+        s8_preview = f'<div class="chunk-preview">{ver_summary}</div>' if ver_summary else ""
+        c8 = _step_card_html(
+            "08",
+            "Verificador de Evidencia",
+            s8_detail,
+            css_class=s8_cls,
+            indicator="✓",
+            time_seconds=float(ver_step.get("time_seconds", 0.0)),
+            preview_html=s8_preview,
+        )
+    else:
+        c8 = _step_card_html(
+            "08",
+            "Verificador de Evidencia",
+            "Omitido por bloqueo" if is_blocked else "Sin auditoría adicional",
+            indicator="✓",
+        )
 
     st.markdown(
         '<div class="flow-panel">'
         '<div class="flow-label">'
-        '<span>Flujo de análisis documental — recorrido del último turno</span>'
-        '<span class="flow-legend">Las líneas resaltadas indican rutas y retroalimentaciones activas</span>'
+        '<span>Flujo RAG Agéntico — cómo se procesó el último turno</span>'
+        '<span class="flow-legend">Pasos resaltados según el recorrido real del último turno</span>'
         '</div>'
-        '<div class="flow-grid">'
-        f'<div class="{n1_cls}"><div class="node-top"><span class="node-num">01</span></div><p class="node-name">Consulta + Memoria</p><p class="node-detail">Memoria activa ({memory_used}/{MAX_HISTORY_TURNS} preguntas)</p>{n1_chip}</div>'
-        f'<div class="{arr_main}">→</div>'
-        f'<div class="{n2_cls}"><div class="node-top"><span class="node-num">02</span>{n2_time}</div><p class="node-name">Guardrails & Enrutador</p><p class="node-detail">{n2_detail}</p></div>'
-        f'<div class="{arr_main}">→</div>'
-        '<div class="flow-branch">'
-        f'<div class="{n3a_cls}"><div class="node-top"><span class="node-num">03A</span>{n3a_time}</div><p class="node-name">Búsqueda en Expedientes</p><p class="node-detail">{n3a_detail}</p>{n3a_chip}</div>'
-        f'<div class="{fb_cls}">{fb_label}</div>'
-        f'<div class="{n3b_cls}"><div class="node-top"><span class="node-num">03B</span>{n3b_time}</div><p class="node-name">Reporte Consolidado</p><p class="node-detail">{n3b_detail}</p></div>'
-        '</div>'
-        f'<div class="{arr_main}">→</div>'
-        f'<div class="{n4_cls}"><div class="node-top"><span class="node-num">04</span></div><p class="node-name">Síntesis</p><p class="node-detail">{n4_detail}</p></div>'
-        f'<div class="{arr_main}">⇄</div>'
-        f'<div class="{n5_cls}"><div class="node-top"><span class="node-num">05</span>{n5_time}</div><p class="node-name">Verificador de Evidencia</p><p class="node-detail">{n5_detail}</p></div>'
-        f'<div class="{arr_main}">→</div>'
-        f'<div class="{nout_cls}"><div class="node-top"><span class="node-num">OUT</span></div><p class="node-name">Respuesta Final</p><p class="node-detail">{nout_detail}</p></div>'
-        '</div>'
-        '<div class="loop-row">'
-        f'<span class="{loop_mem_cls}">↩ Memoria → Reescritura contextual</span>'
-        f'<span class="{loop_fb_cls}">↩ Reporte Consolidado → Expedientes</span>'
-        f'<span class="{loop_ver_cls}">⇄ Síntesis ↔ Verificador de Evidencia</span>'
-        '</div>'
+        f'<div class="flow-steps-grid">{c1}{c2}{c3}{c4}{c5}{c6}{c7}{c8}</div>'
         '</div>',
         unsafe_allow_html=True,
     )
@@ -976,7 +1088,7 @@ with tab_rag:
                 unsafe_allow_html=True,
             )
 
-        _render_connected_flow(st.session_state.chat_history[-1], memory_used)
+        _render_pipeline_steps(st.session_state.chat_history[-1], memory_used)
     else:
         col_norag, col_rag = st.columns(2)
         with col_norag:
@@ -1004,7 +1116,7 @@ with tab_rag:
                 unsafe_allow_html=True,
             )
 
-        _render_connected_flow(None, memory_used)
+        _render_pipeline_steps(None, memory_used)
 
 
 # ==============================================================================
