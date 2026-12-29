@@ -6,7 +6,7 @@ import html
 import os
 import sys
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Tuple
 
 import pandas as pd
 import streamlit as st
@@ -198,12 +198,142 @@ _init_session_state()
 
 # ── Helpers de renderizado ───────────────────────────────────────────────────
 
-CURATED_EXAMPLES = [
-    "Selecciona una pregunta de ejemplo...",
-    "¿Cuál es la inversión total y el top 5 de proyectos con mayor inversión en el portafolio?",
-    "¿Qué regiones concentran la mayor cantidad de proyectos e inversión? (Pareto)",
-    "¿Qué medidas de mitigación hídrica o desalación contempla Quebrada Blanca Fase 2 en su RCA?",
-    "¿Cuántos proyectos requieren consulta indígena en Antofagasta y qué focos ambientales críticos presentan sus expedientes?",
+CURATED_EXAMPLES: List[Tuple[str, str]] = [
+    ("Selecciona una pregunta de ejemplo...", ""),
+    (
+        "🚨 [Alerta · Drenaje ácido] ¿Existían alertas y cargos previos por aguas ácidas y metales pesados?",
+        "¿Existían alertas previas, problemas de neutralización y cargos sancionatorios por drenaje ácido, aumento de metales pesados (cobre, hierro, manganeso, aluminio) o falta de entrega de información en el expediente de Los Bronces Integrado?",
+    ),
+    (
+        "🚨 [Alerta · Rebalse y Relaves] ¿Qué riesgos de rebalse y fallas se advirtieron en Pérez Caldera y San Francisco?",
+        "¿Qué alertas y análisis de riesgo de rebalse, filtraciones o colapso existían sobre los tranques Pérez Caldera I y II en la cuenca del Estero San Francisco dentro del expediente de Los Bronces Integrado?",
+    ),
+    (
+        "🚨 [Alerta · Neutralización y Deshielos] ¿Qué observaciones hubo sobre la planta de neutralización y balance hídrico?",
+        "¿Qué alertas u observaciones técnicas aparecen en el expediente de Los Bronces Integrado sobre la planta de neutralización, estanques acumuladores, piscinas de agua recuperada y el balance de aguas en época de deshielo?",
+    ),
+    (
+        "🚨 [Alerta · Aguas Andinas y Cuenca] ¿Qué impugnó Aguas Andinas sobre hidrología y el riesgo aguas abajo?",
+        "¿Qué observaciones e impugnaciones formuló Aguas Andinas sobre hidrología, hidrogeología y posibles afectaciones hacia las subcuencas y bocatomas aguas abajo en el expediente de Los Bronces Integrado?",
+    ),
+    (
+        "🚨 [Alerta · Contingencias y SMA/DGA] ¿Qué falencias de planes de contingencia y alarmas tempranas se advirtieron?",
+        "¿Qué alertas, falencias o exigencias sobre planes de contingencia, sistemas de alarma temprana y fiscalización de la SMA y la DGA figuran en el expediente de Los Bronces Integrado?",
+    ),
+    (
+        "🚨 [Análisis Integral · BI + Riesgos] Ficha del proyecto Los Bronces + alertas críticas en San Francisco y glaciares",
+        "¿Cuál es la inversión, vida útil, titular y estado de Los Bronces Integrado en el portafolio, y qué alertas críticas aparecen en su expediente sobre el Estero San Francisco y los glaciares?",
+    ),
+    (
+        "📊 [Portafolio] Inversión total y top 5 proyectos",
+        "¿Cuál es la inversión total y el top 5 de proyectos con mayor inversión en el portafolio?",
+    ),
+    (
+        "📊 [Portafolio] Concentración regional (Pareto)",
+        "¿Qué regiones concentran la mayor cantidad de proyectos e inversión? (Pareto)",
+    ),
+    (
+        "📄 [Expediente] Mitigación hídrica / desalación en Quebrada Blanca Fase 2",
+        "¿Qué medidas de mitigación hídrica o desalación contempla Quebrada Blanca Fase 2 en su RCA?",
+    ),
+    (
+        "🧩 [BI + Expediente] Consulta indígena y focos críticos en Antofagasta",
+        "¿Cuántos proyectos requieren consulta indígena en Antofagasta y qué focos ambientales críticos presentan sus expedientes?",
+    ),
+]
+
+LOS_BRONCES_QA_ALERTS: List[Dict[str, str]] = [
+    {
+        "id": "qa_lb_1",
+        "badge": "🔴 Riesgo Hídrico / Drenaje Ácido",
+        "question": (
+            "¿Existían alertas previas, problemas de neutralización y cargos sancionatorios por "
+            "drenaje ácido, aumento de metales pesados (cobre, hierro, manganeso, aluminio) o "
+            "falta de entrega de información en el expediente de Los Bronces Integrado?"
+        ),
+        "answer": (
+            "Sí. El expediente registra problemas documentados de drenaje ácido desde **2005** y un "
+            "procedimiento sancionatorio iniciado el **30 de septiembre de 2010** con cargos por: "
+            "(a) no evaluar detalladamente las causas del drenaje ácido, (b) incumplir la RCA al no "
+            "conducir aguas ácidas a instalaciones industriales y (c) **no entregar información solicitada "
+            "por la autoridad (CONAMA)**. Además, se descartó que añadir hidróxido de sodio (NaOH) para "
+            "ajustar el pH a ~5 tratara el 100% de las aguas, y el **Ordinario N° 1394** consignó aumentos "
+            "de **aluminio, cobre total, hierro total, manganeso total, sulfatos y conductividad** desde "
+            "2006 en el Depósito de Estériles Donoso."
+        ),
+        "source": "Anexo Participación Ciudadana — Los Bronces Integrado (Partes 22–24)",
+    },
+    {
+        "id": "qa_lb_2",
+        "badge": "🔴 Riesgo de Rebalse / Tranques de Relaves",
+        "question": (
+            "¿Qué alertas y análisis de riesgo de rebalse, filtraciones o colapso existían sobre los "
+            "tranques Pérez Caldera I y II en la cuenca del Estero San Francisco dentro del expediente "
+            "de Los Bronces Integrado?"
+        ),
+        "answer": (
+            "El expediente advierte el antecedente crítico del **14 de diciembre de 1987**, cuando fuertes "
+            "lluvias dejaron a los tranques **Pérez Caldera I y II** *\"a 50 cm de la cota superior\"* en la "
+            "cuenca del Río/Estero San Francisco, aguas arriba de **El Arrayán**. También señala el vencimiento "
+            "en 2015 del plazo de 25 años para retirar relaves (y una prórroga por avenimiento de 1989 "
+            "cuestionada en PAC), alertando riesgos de **infiltración a napas y derrame/vertido por rotura o "
+            "rebalse** y exigiendo un estudio independiente de estabilidad ante **rebalse por inundación**, "
+            "sistema de **alarma temprana** y protocolos de evacuación."
+        ),
+        "source": "Anexo Participación Ciudadana — Los Bronces Integrado (Partes 40–41, 43, 53)",
+    },
+    {
+        "id": "qa_lb_3",
+        "badge": "🟠 Riesgo Operacional / Planta de Neutralización y Deshielos",
+        "question": (
+            "¿Qué alertas u observaciones técnicas aparecen en el expediente de Los Bronces Integrado "
+            "sobre la planta de neutralización, estanques acumuladores, piscinas de agua recuperada y "
+            "el balance de aguas en época de deshielo?"
+        ),
+        "answer": (
+            "Se plantearon observaciones técnicas exigiendo transparencia y detalle sobre la capacidad y "
+            "operación de los **estanques acumuladores de la Planta de Neutralización**, el **estanque piscina "
+            "de agua recuperada** y el **balance de aguas** completo (ingresos y egresos tanto a nivel de proceso "
+            "de Los Bronces como de la **cuenca del Estero San Francisco**), incluyendo el manejo de flujos en "
+            "**época de deshielo** en alta cordillera."
+        ),
+        "source": "Anexo Participación Ciudadana — Los Bronces Integrado (Partes 63, 489, 1154)",
+    },
+    {
+        "id": "qa_lb_4",
+        "badge": "🟠 Riesgo Sanitario / Impugnación de Aguas Andinas y Aguas Abajo",
+        "question": (
+            "¿Qué observaciones e impugnaciones formuló Aguas Andinas sobre hidrología, hidrogeología y "
+            "posibles afectaciones hacia las subcuencas y bocatomas aguas abajo en el expediente de "
+            "Los Bronces Integrado?"
+        ),
+        "answer": (
+            "El expediente consigna que la concesionaria **Aguas Andinas** formuló observaciones al EIA "
+            "**impugnando el estudio de hidrología e hidrogeología por insuficiente**, advirtiendo que el área "
+            "de influencia omitía la subsubcuenca completa y que *\"una posible afectación en la parte alta "
+            "afectaría la totalidad de la subcuenca\"*. Adicionalmente, observaciones de PAC alertaron impactos "
+            "sobre caudales (~23 L/s / 1,987,200 L/día vinculados al Túnel Los Sulfatos) que alimentaban pozos "
+            "y **bocatomas aguas abajo en El Arrayán**."
+        ),
+        "source": "Anexo Participación Ciudadana — Los Bronces Integrado (Partes 105, 152)",
+    },
+    {
+        "id": "qa_lb_5",
+        "badge": "🔵 Ficha BI + Riesgo Ambiental en Cuenca y Glaciares",
+        "question": (
+            "¿Cuál es la inversión, vida útil, titular y estado de Los Bronces Integrado en el portafolio, "
+            "y qué alertas críticas aparecen en su expediente sobre el Estero San Francisco y los glaciares?"
+        ),
+        "answer": (
+            "En el portafolio estructurado, **Los Bronces Integrado** (*Anglo American Sur S.A.*) figura como "
+            "proyecto **Aprobado** (`Interregional`, RCA N° 1036), inversión de **US$ 3,000 MM**, vida útil de "
+            "**14 años**, tasa de **180,000 tpd** y sin Consulta Indígena. En su expediente se concentran "
+            "advertencias críticas sobre impactos hidrológicos/hidrogeológicos en la cuenca del **Estero San "
+            "Francisco**, intervenciones superficiales y sedimentación de material particulado sobre **glaciares** "
+            "(ej. Glaciar La Paloma / Infiernillo) y solicitud de estudios independientes de balance hídrico."
+        ),
+        "source": "BI Determinístico (91 proyectos) + Anexo Participación Ciudadana (Partes 109, 162, 413)",
+    },
 ]
 
 
@@ -443,29 +573,62 @@ with tab_chat:
 
     is_locked = st.session_state.memory_count >= MAX_MEMORY_TURNS
 
+    example_labels = [label for label, _ in CURATED_EXAMPLES]
+    example_map = dict(CURATED_EXAMPLES)
+
     ex_col1, ex_col2 = st.columns([4, 1])
     with ex_col1:
-        selected_example = st.selectbox(
+        selected_example_label = st.selectbox(
             "Preguntas de ejemplo curadas",
-            options=CURATED_EXAMPLES,
+            options=example_labels,
             index=0,
             disabled=is_locked,
         )
+    selected_example_query = example_map.get(selected_example_label, "")
     with ex_col2:
         st.write("")
         st.write("")
         run_example = st.button(
             "⚡ Consultar ejemplo",
             use_container_width=True,
-            disabled=is_locked or selected_example == CURATED_EXAMPLES[0],
+            disabled=is_locked or not selected_example_query,
         )
+
+    with st.expander(
+        "🚨 Alertas Previas Detectadas — Contingencia Los Bronces (Preguntas y Respuestas)",
+        expanded=False,
+    ):
+        st.markdown(
+            """
+            **Contexto actual (Nov–Dic 2026):** Tras una falla eléctrica en alta cordillera (25 nov 2026) asociada a nieve/deshielos que detuvo bombas de solución ácida (**PLS**), se produjeron rebalses y descargas hacia el **Estero San Francisco / Río Mapocho** (incluyendo planta de neutralización y alertas en **tranque Pérez Caldera**), suspensiones preventivas de **Aguas Andinas**, alerta sanitaria en la RM, **3 cargos de la SMA**, clausura de **Sernageomin**, paralización judicial hasta el **15 ene 2027** y querellas criminales.
+
+            > **Alcance temporal:** Los expedientes indexados cubren el **histórico del SEIA hasta enero de 2024** (`Los Bronces Integrado`, *Anglo American Sur S.A.*, **RCA N° 1036**, **1,489 fragmentos**). No incluyen fiscalizaciones de nov–dic 2026, pero muestran **alertas tempranas y riesgos previos documentados**:
+            """
+        )
+        for item in LOS_BRONCES_QA_ALERTS:
+            with st.container(border=True):
+                st.markdown(f"**{item['badge']}**")
+                st.markdown(f"**Pregunta:** {item['question']}")
+                st.markdown(f"**Respuesta:** {item['answer']}")
+                q_col, b_col = st.columns([3.5, 1.5])
+                with q_col:
+                    st.caption(f"📄 Fuente: {item['source']}")
+                with b_col:
+                    if st.button(
+                        "⚡ Probar en vivo en el Chat",
+                        key=f"try_{item['id']}",
+                        use_container_width=True,
+                        disabled=is_locked,
+                    ):
+                        _process_user_query(item["question"], show_no_rag)
+                        st.rerun()
 
     with st.form("chat_v2_form", clear_on_submit=True):
         inp_col1, inp_col2 = st.columns([5, 1])
         with inp_col1:
             user_text = st.text_input(
                 "Escribe tu consulta sobre el portafolio minero SEIA:",
-                placeholder="Ej: ¿Qué proyectos de cobre en Antofagasta requieren consulta indígena?",
+                placeholder="Ej: ¿Qué antecedentes de drenaje ácido o contingencia existen en Los Bronces Integrado?",
                 disabled=is_locked,
                 label_visibility="collapsed",
             )
@@ -477,8 +640,8 @@ with tab_chat:
                 disabled=is_locked,
             )
 
-    if run_example and not is_locked and selected_example != CURATED_EXAMPLES[0]:
-        _process_user_query(selected_example, show_no_rag)
+    if run_example and not is_locked and selected_example_query:
+        _process_user_query(selected_example_query, show_no_rag)
         st.rerun()
 
     if submitted and not is_locked and user_text.strip():

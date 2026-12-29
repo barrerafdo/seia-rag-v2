@@ -436,6 +436,7 @@ CONSULTA DEL USUARIO: '{user_query}'"""
             return None, None
 
         clauses: List[str] = []
+        matched_proj: Optional[str] = None
 
         if parsed.proyecto:
             norm_p = _strip_accents(parsed.proyecto)
@@ -453,7 +454,7 @@ CONSULTA DEL USUARIO: '{user_query}'"""
                 safe_val = matched_proj.replace("'", "''")
                 clauses.append(f"proyecto = '{safe_val}'")
 
-        if parsed.region:
+        if parsed.region and not matched_proj:
             norm_r = _strip_accents(parsed.region)
             matched_reg = None
             for r in self._known_regions:
@@ -498,7 +499,7 @@ CONSULTA DEL USUARIO: '{user_query}'"""
             word in query_text.lower()
             for word in ["proyectos", "cuáles", "cuales", "lista", "quiénes", "quienes", "todos", "todas"]
         )
-        limit_search = 25 if is_list_query else 15
+        limit_search = 25 if is_list_query else 20
 
         where_clause, filter_used = self._extract_lancedb_filter(query_text)
 
@@ -550,18 +551,18 @@ CONSULTA DEL USUARIO: '{user_query}'"""
         context_parts = []
         sources = []
         for item in selected_results:
-            context_header = (
-                f"[Proyecto: {item['proyecto']} | Titular: {item['empresa']} | Región: {item['region']} | "
-                f"Calificación: {item['estado']} | RCA N°: {item['numero_rca']} ({item['fecha_rca']})]\n"
-            )
-            context_parts.append(f"{context_header}Texto del Expediente:\n{item['text']}")
-
             fn = item.get("archivo_origen", "Expediente")
             if fn.endswith(".txt"):
                 fn = fn[:-4]
-            doc_type = "RCA" if "rca" in fn.lower() else ("EIA" if "eia" in fn.lower() else "Expediente")
+            context_header = (
+                f"[Proyecto: {item['proyecto']} | Titular: {item['empresa']} | Región: {item['region']} | "
+                f"Calificación: {item['estado']} | RCA N°: {item['numero_rca']} ({item['fecha_rca']}) | "
+                f"Documento: {fn}]\n"
+            )
+            context_parts.append(f"{context_header}Texto del Expediente:\n{item['text']}")
+
             sources.append({
-                "doc": f"{doc_type} — {item['proyecto']}",
+                "doc": f"{fn} — {item['proyecto']}",
                 "proyecto": item.get("empresa", "Titular"),
                 "seccion": f"Parte {item.get('chunk_index', 0) + 1}",
                 "score": f"{1.0 - item.get('_distance', 0.0):.2f}",
@@ -572,6 +573,8 @@ CONSULTA DEL USUARIO: '{user_query}'"""
             "Eres un consultor experto del SEIA Chile.\n"
             "Responde basándote estrictamente en los fragmentos recuperados de los expedientes. "
             "Si falta información, indícalo claramente. Cita el proyecto y datos técnicos exactos.\n"
+            "Distingue explícitamente cuándo un antecedente proviene de observaciones de Participación Ciudadana (PAC), "
+            "de oficios/resoluciones de la autoridad (SEA/SMA/DGA) o de compromisos del titular, según el campo Documento del contexto.\n"
             "No menciones términos internos como 'Documento Dorado', 'RAG', 'chunks' ni 'LanceDB'."
         )
         history_section = f"HISTORIAL RECIENTE:\n{history_context}\n\n" if history_context else ""
