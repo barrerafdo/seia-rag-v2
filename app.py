@@ -229,14 +229,41 @@ html, body, [class*="css"], button, input, select, textarea {
     font-family: 'Plus Jakarta Sans', sans-serif !important;
 }
 
+.block-container {
+    padding-top: 1.4rem !important;
+    padding-bottom: 1.5rem !important;
+}
+
+[data-testid="stForm"] {
+    background: #ffffff;
+    border: 1px solid #e5e7eb;
+    border-radius: 12px;
+    padding: 12px 14px;
+    box-shadow: 0 1px 2px 0 rgba(0,0,0,0.03);
+}
+.query-box-label {
+    font-size: 11px;
+    font-weight: 700;
+    color: #374151;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    margin: 0 0 6px 0;
+}
+.mem-compact-card {
+    border-radius: 12px;
+    padding: 10px 12px;
+    margin-bottom: 6px;
+    box-shadow: 0 1px 2px 0 rgba(0,0,0,0.03);
+}
+
 .mockup-header {
     display: flex;
     justify-content: space-between;
     align-items: center;
-    margin-bottom: 1.1rem;
+    margin-bottom: 0.75rem;
     width: 100%;
     background: #ffffff;
-    padding: 16px 24px;
+    padding: 13px 20px;
     border-radius: 16px;
     box-shadow: 0 1px 3px 0 rgba(0,0,0,0.05), 0 1px 2px 0 rgba(0,0,0,0.03);
     border-left: 5px solid #2563eb;
@@ -619,13 +646,13 @@ def _render_connected_flow(last_turn: Optional[Dict[str, Any]], memory_used: int
     )
 
 
-# ── Header y Descripción de Valor (estilo V1) ────────────────────────────────
+# ── Header compacto (directo al grano para audiencia pública) ────────────────
 
 st.markdown("""
 <div class="mockup-header">
   <div>
     <p class="mockup-title">SEIA RAG — Explorador de expedientes ambientales</p>
-    <p class="mockup-sub">Búsqueda semántica sobre RCAs, ICEs e ICSARAs del Sistema de Evaluación de Impacto Ambiental de Chile</p>
+    <p class="mockup-sub">RAG agéntico sobre 91 megaproyectos mineros en Chile · 149.341 fragmentos de expedientes reales</p>
   </div>
   <div style="display:flex; flex-direction:column; align-items:flex-end; gap:5px; flex-shrink:0;">
     <span class="mockup-badge">Portafolio · Fernando Barrera G.</span>
@@ -635,166 +662,125 @@ st.markdown("""
 </div>
 """, unsafe_allow_html=True)
 
-st.markdown("""
-<div style="background:#ffffff; border:1px solid #e5e7eb; border-left:4px solid #2563eb; border-radius:12px; padding:14px 18px; margin-bottom:14px; box-shadow:0 1px 3px rgba(0,0,0,0.04);">
-  <p style="font-size:12px; font-weight:700; color:#111827; margin:0 0 6px 0;">¿Qué problema resuelve este sistema?</p>
-  <p style="font-size:11.5px; color:#374151; line-height:1.7; margin:0 0 10px 0;">
-    El <b>SEIA</b> genera miles de documentos técnicos altamente complejos que son <strong>difíciles de auditar y analizar</strong> sin herramientas especializadas.
-    Este sistema combina búsqueda documental pre-filtrada sobre <strong>91 megaproyectos mineros</strong> (149.341 fragmentos), lectura del Reporte Consolidado,
-    <strong>retroalimentación automática</strong> cuando falta detalle y <strong>verificación contra evidencia</strong>, respondiendo en lenguaje natural con fuentes reales citadas.
-  </p>
-  <div style="background:#f8fafc; border-radius:8px; padding:8px 12px; border:0.5px solid #e2e8f0; display:grid; grid-template-columns:repeat(auto-fit, minmax(200px, 1fr)); gap:8px; margin-bottom:10px;">
-    <div style="font-size:10px; color:#475569;"><b style="color:#1e3a8a;">SEIA:</b> Sistema de Evaluación de Impacto Ambiental (regulador chileno).</div>
-    <div style="font-size:10px; color:#475569;"><b style="color:#1e3a8a;">RCA:</b> Resolución de Calificación Ambiental (permiso ambiental final).</div>
-    <div style="font-size:10px; color:#475569;"><b style="color:#1e3a8a;">ICE:</b> Informe Consolidado de Evaluación (estudio técnico de evaluación).</div>
-    <div style="font-size:10px; color:#475569;"><b style="color:#1e3a8a;">ICSARA:</b> Solicitud de Aclaraciones y Rectificaciones (observaciones de autoridades).</div>
-  </div>
-  <p style="font-size:10.5px; color:#4b5563; line-height:1.5; margin:0; padding-top:6px; border-top:1px dashed #e5e7eb;">
-    📅 <b>Alcance de los Datos:</b> Portafolio curado de <b>91 megaproyectos mineros</b> (inversiones &gt; $100M USD) evaluados entre <b>1997</b> y <b>enero de 2024</b>. No incluye operaciones históricas pre-1997 ni fiscalizaciones posteriores a esa fecha.
-  </p>
-</div>
-""", unsafe_allow_html=True)
-
-with st.expander("🗄️ Ver esquema de metadatos indexados en la base de expedientes"):
-    st.markdown("""
-<div style="font-size: 11.5px; color: #374151; line-height: 1.6;">
-  Cada fragmento está enriquecido con metadatos estructurados para pre-filtrar con precisión y asegurar trazabilidad:
-  <ul style="margin-top: 6px; padding-left: 20px; margin-bottom: 8px;">
-    <li>📌 <b>proyecto:</b> Nombre oficial del megaproyecto minero.</li>
-    <li>🏢 <b>empresa:</b> Titular o compañía minera responsable de la faena.</li>
-    <li>📍 <b>region:</b> Región geográfica donde se localiza el proyecto (o <i>Interregional</i>).</li>
-    <li>⚖️ <b>estado:</b> Estado de la Calificación Ambiental en el SEIA (Aprobado, Rechazado).</li>
-    <li>📝 <b>numero_rca / fecha_rca:</b> Identificador y fecha de emisión de la RCA.</li>
-    <li>📂 <b>archivo_origen / chunk_index:</b> Nombre real del documento original e índice del fragmento.</li>
-  </ul>
-  <span style="color: #2563eb; font-weight: 600;">💡 ¿Cómo se usan?</span> Permiten acotar la búsqueda al expediente exacto, distinguir observaciones ciudadanas (PAC) de oficios de la autoridad y construir las tarjetas de <b>Fuentes de Documentos Clave</b>.
-</div>
-""", unsafe_allow_html=True)
-
 
 # ── Pestañas ─────────────────────────────────────────────────────────────────
 
-tab_demo, tab_eval = st.tabs(["Demo", "Evaluación"])
+tab_rag, tab_eval = st.tabs(["RAG Agéntico", "Evaluación"])
 
 # ==============================================================================
-# TAB 1: DEMO (SOLO preguntas en vivo + SIN RAG vs CON RAG + Flujo conectado)
+# TAB 1: RAG AGÉNTICO (ejecución en vivo + SIN RAG vs CON RAG + flujo conectado)
 # ==============================================================================
-with tab_demo:
-    default_q = personas[0]["preguntas"][0]["q"]
+with tab_rag:
     if "chat_history" not in st.session_state:
         st.session_state.chat_history = []
-    if "last_dropdown_q" not in st.session_state:
-        st.session_state.last_dropdown_q = default_q
-    if "query_input" not in st.session_state:
-        st.session_state.query_input = default_q
-    if st.session_state.pop("clear_query_input", False):
-        st.session_state.query_input = ""
+    if "custom_query_input" not in st.session_state:
+        st.session_state.custom_query_input = ""
+    if st.session_state.pop("clear_custom_input", False):
+        st.session_state.custom_query_input = ""
 
-    # 1. Selector de preguntas por perfil (sin respuestas estáticas)
-    st.markdown('<p style="font-size: 11px; color: #6b7280; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 2px;">1. Preguntas de Ejemplo por Perfil (Ejecución en Vivo)</p>', unsafe_allow_html=True)
-    st.markdown('<p style="font-size: 10px; color: #9ca3af; margin-top: 0; margin-bottom: 8px;">Selecciona una pregunta para contrastar en tiempo real el modelo base (SIN RAG) frente a la búsqueda sobre expedientes reales (CON RAG):</p>', unsafe_allow_html=True)
-
-    dropdown_options: List[tuple] = []
-    default_index = 0
-    for p in personas:
-        for q_item in p["preguntas"]:
-            label = f"{p['emoji']} [{p['nombre']}] — {q_item['q']}"
-            dropdown_options.append((label, q_item["q"]))
-            if q_item["q"] == st.session_state.last_dropdown_q:
-                default_index = len(dropdown_options) - 1
-
-    selected_label = st.selectbox(
-        label="Preguntas de ejemplo:",
-        options=[opt[0] for opt in dropdown_options],
-        index=default_index,
-        label_visibility="collapsed",
-    )
-    selected_q = next(opt[1] for opt in dropdown_options if opt[0] == selected_label)
-    if selected_q != st.session_state.last_dropdown_q:
-        st.session_state.last_dropdown_q = selected_q
-        st.session_state.query_input = selected_q
-        st.rerun()
-
-    # Nota sobria de alcance si la consulta seleccionada refiere a Los Bronces (sin spoilers)
-    if "los bronces" in (st.session_state.query_input or "").lower():
-        st.caption(
-            "📌 Nota de alcance: frente a la contingencia de Los Bronces (nov–dic 2026), los documentos indexados corresponden al expediente histórico del SEIA hasta enero de 2024 (RCA N° 1036, 1.489 fragmentos) para auditar alertas previas."
-        )
-
-    # 2. Barra visual de memoria (5 preguntas) + Guardrails
+    # Estado de memoria (5 preguntas)
     valid_turns_count = sum(1 for t in st.session_state.chat_history if not t.get("blocked"))
     memory_used = min(valid_turns_count, MAX_HISTORY_TURNS)
     remaining_questions = max(MAX_HISTORY_TURNS - valid_turns_count, 0)
     memory_exhausted = remaining_questions == 0
 
-    if memory_exhausted:
-        banner_bg, banner_border, title_color, text_color, bar_fill = "#FEF2F2", "#FCA5A5", "#991B1B", "#7F1D1D", "#EF4444"
-        status_icon = "🔒"
-        status_title = f"Memoria agotada ({memory_used}/{MAX_HISTORY_TURNS} preguntas) · 🛡️ Guardrails SEIA"
-        status_desc = "Alcanzaste el límite de <strong>5 preguntas con memoria</strong>. Haz clic en <strong>«Nueva conversación»</strong> para reiniciar el contador."
-    elif remaining_questions == 1:
-        banner_bg, banner_border, title_color, text_color, bar_fill = "#FFFBEB", "#FCD34D", "#92400E", "#78350F", "#F59E0B"
-        status_icon = "⚠️"
-        status_title = f"Última pregunta disponible ({memory_used}/{MAX_HISTORY_TURNS} usadas · queda 1) · 🛡️ Guardrails SEIA"
-        status_desc = "Te queda <strong>1 pregunta</strong> con memoria antes de reiniciar. Las consultas bloqueadas por guardrails no consumen memoria."
-    else:
-        banner_bg, banner_border, title_color, text_color, bar_fill = "#EFF6FF", "#93C5FD", "#1E3A8A", "#1E40AF", "#2563EB"
-        status_icon = "🧠"
-        status_title = f"Memoria del chat: {memory_used}/{MAX_HISTORY_TURNS} preguntas usadas · Te quedan {remaining_questions} · 🛡️ Guardrails SEIA"
-        status_desc = "Puedes escribir preguntas libres o de seguimiento (ej. <em>«¿y en qué región está?»</em>). Los <strong>guardrails</strong> filtran temas ajenos al portafolio minero / SEIA."
+    dropdown_options: List[tuple] = []
+    for p in personas:
+        for q_item in p["preguntas"]:
+            label = f"{p['emoji']} [{p['nombre']}] — {q_item['q']}"
+            dropdown_options.append((label, q_item["q"]))
 
-    segments_html = "".join(
-        f'<div style="flex:1; height:6px; border-radius:999px; background:{bar_fill if i < memory_used else "#E2E8F0"};"></div>'
-        for i in range(MAX_HISTORY_TURNS)
-    )
-    st.markdown(
-        f'<div style="background:{banner_bg}; border:0.5px solid {banner_border}; border-radius:10px; padding:10px 14px; margin:10px 0;">'
-        '<div style="display:flex; align-items:flex-start; gap:8px;">'
-        f'<span style="font-size:14px; flex-shrink:0;">{status_icon}</span>'
-        '<div style="flex:1;">'
-        '<div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:4px;">'
-        f'<p style="font-size:10.5px; color:{title_color}; font-weight:700; margin:0;">{status_title}</p>'
-        f'<span style="font-size:10px; font-weight:700; color:{title_color}; background:#ffffff; border:1px solid {banner_border}; padding:1px 8px; border-radius:999px;">{remaining_questions}/{MAX_HISTORY_TURNS} disponibles</span>'
-        '</div>'
-        f'<div style="display:flex; gap:5px; margin:5px 0 6px 0;">{segments_html}</div>'
-        f'<p style="font-size:10px; color:{text_color}; margin:0; line-height:1.5;">{status_desc}</p>'
-        '</div></div></div>',
-        unsafe_allow_html=True,
-    )
+    col_custom, col_presets, col_mem = st.columns([1.35, 1.65, 0.72], gap="medium")
 
-    st.markdown('<p style="font-size: 11px; color: #6b7280; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; margin-top: 8px; margin-bottom: 4px;">2. Ejecutar Consulta</p>', unsafe_allow_html=True)
+    with col_custom:
+        with st.form("custom_query_form", clear_on_submit=False):
+            st.markdown('<p class="query-box-label">✍️ Escribe tu pregunta aquí</p>', unsafe_allow_html=True)
+            custom_q = st.text_input(
+                label="Escribe tu pregunta sobre el SEIA:",
+                key="custom_query_input",
+                placeholder=(
+                    f"Memoria agotada ({MAX_HISTORY_TURNS}/{MAX_HISTORY_TURNS}) — reinicia a la derecha"
+                    if memory_exhausted
+                    else "Ej: ¿Qué alertas previas hubo en Los Bronces?"
+                ),
+                disabled=memory_exhausted,
+                label_visibility="collapsed",
+            )
+            custom_clicked = st.form_submit_button(
+                "🔎 Consultar mi pregunta",
+                use_container_width=True,
+                disabled=memory_exhausted,
+            )
 
-    col_note, col_reset = st.columns([4, 1])
-    with col_note:
-        st.markdown("<p style='font-size:12.5px; color:#334155; margin:4px 0 0 0;'>💡 Puedes probar <b>cualquier pregunta sobre los expedientes ambientales</b> y continuar la conversación sobre el mismo proyecto.</p>", unsafe_allow_html=True)
-    with col_reset:
-        reset_label = "🔄 Nueva conversación" if memory_exhausted else "🗑️ Limpiar chat"
-        if st.button(reset_label, use_container_width=True, disabled=len(st.session_state.chat_history) == 0):
+    with col_presets:
+        with st.form("preset_query_form", clear_on_submit=False):
+            st.markdown('<p class="query-box-label">🚨 O selecciona una de contingencia / ejemplo</p>', unsafe_allow_html=True)
+            selected_label = st.selectbox(
+                label="Preguntas de contingencia y ejemplo:",
+                options=[opt[0] for opt in dropdown_options],
+                index=0,
+                key="preset_selector",
+                disabled=memory_exhausted,
+                label_visibility="collapsed",
+            )
+            preset_clicked = st.form_submit_button(
+                "▶ Ejecutar consulta seleccionada",
+                type="primary",
+                use_container_width=True,
+                disabled=memory_exhausted,
+            )
+
+    with col_mem:
+        if memory_exhausted:
+            mem_bg, mem_border, mem_title_color, mem_text_color, bar_fill = "#FEF2F2", "#FCA5A5", "#991B1B", "#7F1D1D", "#EF4444"
+            status_icon = "🔒"
+            mem_micro = "Límite alcanzado · reinicia"
+        elif remaining_questions == 1:
+            mem_bg, mem_border, mem_title_color, mem_text_color, bar_fill = "#FFFBEB", "#FCD34D", "#92400E", "#78350F", "#F59E0B"
+            status_icon = "⚠️"
+            mem_micro = "Última disp. · 🛡️ SEIA"
+        else:
+            mem_bg, mem_border, mem_title_color, mem_text_color, bar_fill = "#EFF6FF", "#93C5FD", "#1E3A8A", "#1E40AF", "#2563EB"
+            status_icon = "🧠"
+            mem_micro = f"{remaining_questions} disp. · 🛡️ Guardrails"
+
+        segments_html = "".join(
+            f'<div style="flex:1; height:5px; border-radius:999px; background:{bar_fill if i < memory_used else "#E2E8F0"};"></div>'
+            for i in range(MAX_HISTORY_TURNS)
+        )
+        st.markdown(
+            f'<div class="mem-compact-card" style="background:{mem_bg}; border:1px solid {mem_border};">'
+            '<div style="display:flex; justify-content:space-between; align-items:center; gap:6px; margin-bottom:6px;">'
+            f'<span style="font-size:10.5px; font-weight:700; color:{mem_title_color};">{status_icon} Memoria</span>'
+            f'<span style="font-size:10px; font-weight:700; color:{mem_title_color}; background:#ffffff; border:1px solid {mem_border}; padding:1px 7px; border-radius:999px;">{memory_used}/{MAX_HISTORY_TURNS}</span>'
+            '</div>'
+            f'<div style="display:flex; gap:4px; margin-bottom:5px;">{segments_html}</div>'
+            f'<p style="font-size:9.5px; color:{mem_text_color}; margin:0; line-height:1.3;">{mem_micro}</p>'
+            '</div>',
+            unsafe_allow_html=True,
+        )
+        reset_label = "🔄 Nueva sesión" if memory_exhausted else "🗑️ Reiniciar"
+        if st.button(
+            reset_label,
+            use_container_width=True,
+            disabled=len(st.session_state.chat_history) == 0,
+            key="reset_chat_btn",
+        ):
             st.session_state.chat_history = []
-            st.session_state.clear_query_input = True
+            st.session_state.clear_custom_input = True
             st.rerun()
 
-    with st.form("query_form", clear_on_submit=False):
-        user_query = st.text_input(
-            label="Escribe tu pregunta sobre el SEIA:",
-            key="query_input",
-            placeholder=(
-                f"Memoria agotada ({MAX_HISTORY_TURNS}/{MAX_HISTORY_TURNS}). Haz clic en «Nueva conversación»..."
-                if memory_exhausted
-                else f"Escribe tu pregunta ({remaining_questions} de {MAX_HISTORY_TURNS} disponibles en memoria)..."
-            ),
-            disabled=memory_exhausted,
-            label_visibility="collapsed",
-        )
-        submit_label = (
-            f"Memoria agotada ({MAX_HISTORY_TURNS}/{MAX_HISTORY_TURNS}) — Inicia una nueva conversación"
-            if memory_exhausted
-            else f"Consultar y Comparar Resultados ({memory_used}/{MAX_HISTORY_TURNS} usadas)"
-        )
-        submit_clicked = st.form_submit_button(submit_label, use_container_width=True, disabled=memory_exhausted)
+    submitted_query: Optional[str] = None
+    submitted_from_custom = False
+    if custom_clicked and not memory_exhausted and custom_q.strip():
+        submitted_query = custom_q.strip()
+        submitted_from_custom = True
+    elif preset_clicked and not memory_exhausted:
+        selected_q = next(opt[1] for opt in dropdown_options if opt[0] == selected_label)
+        submitted_query = selected_q.strip()
 
-    if submit_clicked and not memory_exhausted and user_query.strip():
-        clean_query = user_query.strip()
+    if submitted_query:
+        clean_query = submitted_query
         norag_answer = ""
         norag_flag = None
         rag_answer = ""
@@ -889,11 +875,16 @@ with tab_demo:
             "blocked": blocked,
             "block_reason": block_reason,
         })
-        st.session_state.clear_query_input = True
+        if submitted_from_custom:
+            st.session_state.clear_custom_input = True
         st.rerun()
 
     # ── Renderizado de paneles comparativos SIN RAG vs CON RAG ──
     if st.session_state.chat_history:
+        if "los bronces" in (st.session_state.chat_history[-1].get("user_query") or "").lower():
+            st.caption(
+                "📌 Alcance histórico: los fragmentos indexados de Los Bronces corresponden al expediente SEIA hasta enero de 2024 (RCA N° 1036, 1.489 fragmentos) para auditar alertas previas a la contingencia de nov–dic 2026."
+            )
         col_norag, col_rag = st.columns(2)
         norag_turns_html = ""
         rag_turns_html = ""
@@ -996,7 +987,7 @@ with tab_demo:
                 '<span class="panel-header-label" style="color:#8B1A1A;">Modelo sin acceso a expedientes</span>'
                 '</div>'
                 '<div class="panel-body" style="justify-content:center; align-items:center; color:#9ca3af; font-size:11.5px; text-align:center;">'
-                'Selecciona una pregunta de ejemplo (ej. Contingencia Los Bronces) o escribe una consulta y presiona "Consultar y Comparar Resultados"'
+                'Escribe tu pregunta o selecciona un caso de contingencia / ejemplo arriba para comparar en vivo'
                 '</div></div>',
                 unsafe_allow_html=True,
             )
@@ -1217,6 +1208,21 @@ with tab_eval:
         '</div>',
         unsafe_allow_html=True,
     )
+
+    with st.expander("ℹ️ Glosario técnico (SEIA, RCA, ICE, ICSARA) y alcance de los datos"):
+        st.markdown("""
+<div style="font-size:11px; color:#374151; line-height:1.65;">
+  <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(200px, 1fr)); gap:8px; margin-bottom:10px;">
+    <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; padding:8px 10px;"><b style="color:#1e3a8a;">SEIA:</b> Sistema de Evaluación de Impacto Ambiental (regulador chileno).</div>
+    <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; padding:8px 10px;"><b style="color:#1e3a8a;">RCA:</b> Resolución de Calificación Ambiental (permiso ambiental final).</div>
+    <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; padding:8px 10px;"><b style="color:#1e3a8a;">ICE:</b> Informe Consolidado de Evaluación (estudio técnico de evaluación).</div>
+    <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; padding:8px 10px;"><b style="color:#1e3a8a;">ICSARA:</b> Solicitud de Aclaraciones y Rectificaciones (observaciones de autoridades).</div>
+  </div>
+  <p style="margin:0; color:#4b5563;">
+    📅 <b>Alcance de los Datos:</b> Portafolio curado de <b>91 megaproyectos mineros</b> (inversiones &gt; $100M USD) evaluados entre <b>1997</b> y <b>enero de 2024</b>. No incluye operaciones históricas pre-1997 ni fiscalizaciones posteriores a esa fecha.
+  </p>
+</div>
+""", unsafe_allow_html=True)
 
 # ── Footer limpio de V1 ──────────────────────────────────────────────────────
 st.markdown("""
