@@ -1,9 +1,10 @@
+import html
 import os
+import re
 import sys
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
-import pandas as pd
 import streamlit as st
 from dotenv import load_dotenv
 from openai import OpenAI
@@ -69,92 +70,99 @@ except Exception as exc:
     st.stop()
 
 
-# ── Preguntas por perfil (solo preguntas, ejecutadas en vivo) ────────────────
+def format_chat_html(text: str) -> str:
+    """Escapa HTML de forma segura y preserva negritas Markdown y saltos de línea."""
+    escaped = html.escape(str(text or ""))
+    escaped = re.sub(r"\*\*(.+?)\*\*", r"<strong>\1</strong>", escaped)
+    return escaped.replace("\n", "<br>")
+
+
+# ── Preguntas por Perfil (SOLO preguntas, ejecutadas en vivo) ────────────────
 
 personas: List[Dict[str, Any]] = [
     {
         "nombre": "Contingencia Los Bronces",
+        "emoji": "🚨",
         "role": "Auditoría de alertas previas",
         "preguntas": [
             {
                 "q": "¿Existían alertas previas, problemas de neutralización y cargos sancionatorios por drenaje ácido, aumento de metales pesados (cobre, hierro, manganeso, aluminio) o falta de entrega de información en el expediente de Los Bronces Integrado?",
-                "type": "Expediente",
+                "type": "🔍 Expediente",
             },
             {
                 "q": "¿Qué alertas y análisis de riesgo de rebalse, filtraciones o colapso existían sobre los tranques Pérez Caldera I y II en la cuenca del Estero San Francisco dentro del expediente de Los Bronces Integrado?",
-                "type": "Expediente",
+                "type": "🔍 Expediente",
             },
             {
                 "q": "¿Qué alertas u observaciones técnicas aparecen en el expediente de Los Bronces Integrado sobre la planta de neutralización, estanques acumuladores, piscinas de agua recuperada y el balance de aguas en época de deshielo?",
-                "type": "Expediente",
+                "type": "🔍 Expediente",
             },
             {
                 "q": "¿Qué observaciones e impugnaciones formuló Aguas Andinas sobre hidrología, hidrogeología y posibles afectaciones hacia las subcuencas y bocatomas aguas abajo en el expediente de Los Bronces Integrado?",
-                "type": "Expediente",
+                "type": "🔍 Expediente",
             },
             {
                 "q": "¿Qué alertas, falencias o exigencias sobre planes de contingencia, sistemas de alarma temprana y fiscalización de la SMA y la DGA figuran en el expediente de Los Bronces Integrado?",
-                "type": "Expediente",
+                "type": "🔍 Expediente",
             },
         ],
     },
     {
         "nombre": "Consultora EIA",
+        "emoji": "📊",
         "role": "Ingeniería ambiental",
         "preguntas": [
-            {"q": "¿Qué planes de cierre y vida útil estimada se definieron para el proyecto El Espino?", "type": "Específica"},
-            {"q": "¿Cuáles son los compromisos y exigencias de monitoreo de calidad del agua para el proyecto Santo Domingo?", "type": "Específica"},
-            {"q": "¿Qué variables metodológicas se utilizaron para medir el ruido en la fase de construcción de Blanco y Negro?", "type": "Específica"},
-            {"q": "¿Qué planes de monitoreo de fauna silvestre (especialmente aves) tiene el proyecto El Espino?", "type": "Específica"},
-            {"q": "¿Cuáles son los principales motivos de rechazo ambiental identificados en el portafolio minero del SEIA?", "type": "Global"},
+            {"q": "¿Qué planes de cierre y vida útil estimada se definieron para el proyecto El Espino?", "type": "🔍 Específica"},
+            {"q": "¿Cuáles son los compromisos y exigencias de monitoreo de calidad del agua para el proyecto Santo Domingo?", "type": "🔍 Específica"},
+            {"q": "¿Qué variables metodológicas se utilizaron para medir el ruido en la fase de construcción de Blanco y Negro?", "type": "🔍 Específica"},
+            {"q": "¿Qué planes de monitoreo de fauna silvestre (especialmente aves) tiene el proyecto El Espino?", "type": "🔍 Específica"},
+            {"q": "¿Cuáles son los principales motivos de rechazo ambiental identificados en el portafolio minero del SEIA?", "type": "📊 Global"},
         ],
     },
     {
         "nombre": "Empresa minera",
+        "emoji": "⛏️",
         "role": "Factibilidad",
         "preguntas": [
-            {"q": "¿Cómo se justificó la no afectación de glaciares en la evaluación de Los Bronces Integrado?", "type": "Específica"},
-            {"q": "¿Cuáles son los compromisos voluntarios asociados al monitoreo participativo en Salares Norte?", "type": "Específica"},
-            {"q": "¿Cuáles son los proyectos mineros con mayor inversión aprobados en la Región de Atacama?", "type": "Global"},
-            {"q": "¿Cuánto es la inversión total del portafolio y qué proyectos contemplan una planta desaladora?", "type": "Compuesta"},
-            {"q": "¿Qué proyectos de explotación de cobre lideran la inversión en la Región de Antofagasta?", "type": "Compuesta"},
+            {"q": "¿Cómo se justificó la no afectación de glaciares en la evaluación de Los Bronces Integrado?", "type": "🔍 Específica"},
+            {"q": "¿Cuáles son los compromisos voluntarios asociados al monitoreo participativo en Salares Norte?", "type": "🔍 Específica"},
+            {"q": "¿Cuáles son los proyectos mineros con mayor inversión aprobados en la Región de Atacama?", "type": "📊 Global"},
+            {"q": "¿Cuánto es la inversión total del portafolio y qué proyectos contemplan una planta desaladora?", "type": "🧩 Compuesta"},
+            {"q": "¿Qué proyectos de explotación de cobre lideran la inversión en la Región de Antofagasta?", "type": "🧩 Compuesta"},
         ],
     },
     {
         "nombre": "Abogada ambiental",
+        "emoji": "⚖️",
         "role": "Litigación",
         "preguntas": [
-            {"q": "¿Cuáles fueron los fundamentos jurídicos del SEA para rechazar el proyecto Fénix Gold?", "type": "Específica"},
-            {"q": "¿Qué fallas procedimentales se reclamaron con mayor frecuencia en la reclamación de Dominga?", "type": "Específica"},
-            {"q": "¿Qué proyectos del portafolio fueron calificados como Rechazados o Desistidos y bajo qué argumentos?", "type": "Global"},
-            {"q": "¿Qué proporción de proyectos del portafolio requirieron Consulta Indígena (Convenio 169)?", "type": "Global"},
-            {"q": "¿Qué comunas registran mayor concentración de proyectos y cuáles son sus titulares?", "type": "Global"},
+            {"q": "¿Cuáles fueron los fundamentos jurídicos del SEA para rechazar el proyecto Fénix Gold?", "type": "🔍 Específica"},
+            {"q": "¿Qué fallas procedimentales se reclamaron con mayor frecuencia en la reclamación de Dominga?", "type": "🔍 Específica"},
+            {"q": "¿Qué proyectos del portafolio fueron calificados como Rechazados o Desistidos y bajo qué argumentos?", "type": "📊 Global"},
+            {"q": "¿Qué proporción de proyectos del portafolio requirieron Consulta Indígena (Convenio 169)?", "type": "📊 Global"},
+            {"q": "¿Qué comunas registran mayor concentración de proyectos y cuáles son sus titulares?", "type": "📊 Global"},
         ],
     },
     {
         "nombre": "ONG / comunidad",
+        "emoji": "🌱",
         "role": "Incidencia",
         "preguntas": [
-            {"q": "¿Cómo afecta la extracción hídrica a las comunidades del Salar de Atacama en los proyectos aprobados?", "type": "Específica"},
-            {"q": "¿Qué proyectos del portafolio han tenido exigencias de Consulta Indígena en la Región de Antofagasta?", "type": "Compuesta"},
-            {"q": "¿Cuánto es la inversión de Santo Domingo y cuáles son sus compromisos de monitoreo de agua de mar?", "type": "Compuesta"},
+            {"q": "¿Cómo afecta la extracción hídrica a las comunidades del Salar de Atacama en los proyectos aprobados?", "type": "🔍 Específica"},
+            {"q": "¿Qué proyectos del portafolio han tenido exigencias de Consulta Indígena en la Región de Antofagasta?", "type": "🧩 Compuesta"},
+            {"q": "¿Cuánto es la inversión de Santo Domingo y cuáles son sus compromisos de monitoreo de agua de mar?", "type": "🧩 Compuesta"},
         ],
     },
 ]
 
-# ── Datos de evaluación (pestaña Evaluación) ─────────────────────────────────
+# ── Datos de Evaluación (Pestaña 2: Evaluación) ──────────────────────────────
 
-eval_tests: List[Dict[str, Any]] = [
+eval_tests = [
     {
         "q": "¿Qué medidas de mitigación se exigen en proyectos mineros en zonas de glaciares?",
         "cat": "direct_fact",
-        "mrr": 0.92,
-        "ndcg": 0.88,
-        "cov": "6/7",
-        "cov_pct": 86,
-        "acc": 4.5,
-        "com": 4.0,
-        "rel": 4.5,
+        "mrr": 0.92, "ndcg": 0.88, "cov": "6/7", "cov_pct": 86,
+        "acc": 4.5, "com": 4.0, "rel": 4.5,
         "generated": "En el contexto del proyecto 'Los Bronces Integrado' de Anglo American Sur S.A. (y otros expedientes), se destacan medidas de mitigación exigidas como: 1) Prohibición de alterar irreversiblemente los glaciares mediante intervenciones físicas directas; 2) Establecimiento de un buffer o permisos ambientales sectoriales administrados por la DGA para mejorar la fiscalización; 3) Modelación de la calidad del aire y el impacto de la sedimentación de material particulado sobre la superficie del glaciar; 4) Incorporación de estudios de ablación e impactos futuros del cambio climático sobre los glaciares en el área de influencia.",
         "reference": "De acuerdo con proyectos como Los Bronces Integrado, el estándar exigido es la 'No afectación de glaciares' (cero intervención física directa), complementado con estudios de depósito de material particulado (polvo), modelación de calidad del aire y planes de monitoreo hidrogeológico/glaciológico.",
         "feedback": "La respuesta generada recupera correctamente los detalles reales indexados en el expediente, citando el estándar de 'No afectación de glaciares' y la modelación de material particulado/calidad del aire para evitar impactos indirectos.",
@@ -162,13 +170,8 @@ eval_tests: List[Dict[str, Any]] = [
     {
         "q": "¿Cuáles son los motivos más frecuentes de rechazo de EIAs en Chile?",
         "cat": "conditional",
-        "mrr": 1.00,
-        "ndcg": 0.95,
-        "cov": "5/6",
-        "cov_pct": 90,
-        "acc": 4.5,
-        "com": 4.0,
-        "rel": 4.5,
+        "mrr": 1.00, "ndcg": 0.95, "cov": "5/6", "cov_pct": 90,
+        "acc": 4.5, "com": 4.0, "rel": 4.5,
         "generated": "De acuerdo con el Reporte Consolidado del Portafolio del SEIA, tres proyectos han sido rechazados formalmente en el registro de expedientes mineros. Los motivos de rechazo ambiental generales y focos de observaciones críticas comunes se centran en: 1) Afectación de Fauna Protegida (46 menciones de observaciones/ICSARAs); 2) Impacto y escasez de Recursos Hídricos y Acuíferos (32 menciones); 3) Alteraciones de la Calidad del Aire (Polvo y MP con 26 menciones); 4) Afectación de Flora y Bofedales (7 menciones); y 5) Impactos insuficientemente evaluados sobre comunidades indígenas / medio humano (6 menciones).",
         "reference": "Rechazo por línea de base incompleta (especialmente hídrica y glaciológica), impactos insuficientemente evaluados sobre pueblos originarios, fragmentación del proyecto, y en algunos casos oposición ciudadana con argumentos técnicos fundados.",
         "feedback": "Al activar el Reporte Consolidado del Portafolio, el sistema identifica los focos de conflicto críticos reales consolidados (fauna, recursos hídricos, calidad del aire y comunidades).",
@@ -176,13 +179,8 @@ eval_tests: List[Dict[str, Any]] = [
     {
         "q": "¿Qué condiciones de monitoreo de calidad del agua se exigen en EIAs mineras?",
         "cat": "temporal",
-        "mrr": 0.85,
-        "ndcg": 0.82,
-        "cov": "5/5",
-        "cov_pct": 100,
-        "acc": 4.5,
-        "com": 4.0,
-        "rel": 4.5,
+        "mrr": 0.85, "ndcg": 0.82, "cov": "5/5", "cov_pct": 100,
+        "acc": 4.5, "com": 4.0, "rel": 4.5,
         "generated": "Las condiciones de monitoreo hídrico exigidas en los EIAs incluyen: 1) Mediciones mensuales de parámetros fisicoquímicos y metales pesados (molibdeno, arsénico, sulfatos, manganeso, conductividad) en pozos de monitoreo durante la operación y hasta 10 años post-cierre (como en RT Sulfuros); 2) Datos críticos aguas abajo de sistemas de inyección (Quebrada Blanca Fase 2); y 3) Planes de alerta y reporte inmediato a la DGA ante variaciones semanales en pozos cercanos a pilas de lixiviación (Tres Valles).",
         "reference": "El monitoreo debe ser mensual o trimestral según la categoría del proyecto, incluye parámetros fisicoquímicos y metales pesados (As, Pb, Hg), con reportes semestrales al SEA y planes de respuesta ante exceedances. En proyectos con tranques de relaves el estándar es mensual.",
         "feedback": "Recupera información de múltiples expedientes reales (RT Sulfuros, Tres Valles, Quebrada Blanca) con frecuencias exactas, parámetros específicos y plazos de post-cierre detallados.",
@@ -190,365 +188,698 @@ eval_tests: List[Dict[str, Any]] = [
     {
         "q": "¿Qué compromisos ambientales voluntarios aparecen con más frecuencia en RCAs mineras?",
         "cat": "comparative",
-        "mrr": 0.90,
-        "ndcg": 0.85,
-        "cov": "5/6",
-        "cov_pct": 83,
-        "acc": 4.0,
-        "com": 3.8,
-        "rel": 4.2,
+        "mrr": 0.90, "ndcg": 0.85, "cov": "5/6", "cov_pct": 83,
+        "acc": 4.0, "com": 3.8, "rel": 4.2,
         "generated": "El Reporte Consolidado indica focos de mitigación recurrentes en las RCAs que suelen traducirse en compromisos voluntarios. Destacan medidas de conservación de Fauna Protegida (46 menciones), protección y eficiencia de Recursos Hídricos y Acuíferos (32 menciones), monitoreos preventivos de la Calidad del Aire (26 menciones) y compromisos de Consulta Indígena (28% de proyectos del portafolio) para implementar planes inclusivos con comunidades.",
         "reference": "Fondos de desarrollo comunitario, empleo local preferente en fase de construcción, revegetación y restauración de áreas perturbadas, donaciones de equipamiento o infraestructura, y en algunos casos financiamiento de estudios científicos locales.",
         "feedback": "Asocia adecuadamente los compromisos voluntarios reportados en las RCAs con los focos de impacto y estadísticas agregadas en el Reporte Consolidado.",
     },
     {
-        "q": "¿Qué porcentaje de proyectos del portafolio depende de plantas desaladoras o el uso directo de agua de mar?",
+        "q": "⚡ ¿Qué porcentaje de proyectos del portafolio depende de plantas desaladoras o el uso directo de agua de mar?",
         "cat": "spanning",
-        "mrr": 1.00,
-        "ndcg": 1.00,
-        "cov": "5/5",
-        "cov_pct": 100,
-        "acc": 5.0,
-        "com": 5.0,
-        "rel": 5.0,
+        "mrr": 1.00, "ndcg": 1.00, "cov": "5/5", "cov_pct": 100,
+        "acc": 5.0, "com": 5.0, "rel": 5.0,
         "generated": "En el contexto del análisis del portafolio de megaproyectos mineros del SEIA, se ha identificado que de un total de 91 proyectos analizados, 9 de ellos están asociados con infraestructura de plantas desaladoras o hacen uso directo de agua de mar. Esto equivale aproximadamente al 9.89% del portafolio.",
         "reference": "El portafolio de 91 megaproyectos contiene exactamente 9 proyectos que contemplan plantas desaladoras o el uso de agua de mar, lo que equivale al 9.89% del total de proyectos registrados.",
         "feedback": "Al enrutarse por la vía global y contrastarse en la etapa de verificación, mantiene exactitud en el conteo (9 de 91 = 9.89%).",
     },
     {
-        "q": "¿Quiénes son los tres titulares (empresas) con mayor cantidad de proyectos en el portafolio y cuánta inversión representan conjuntamente?",
+        "q": "⚡ ¿Quiénes son los tres titulares (empresas) con mayor cantidad de proyectos en el portafolio y cuánta inversión representan conjuntamente?",
         "cat": "spanning",
-        "mrr": 1.00,
-        "ndcg": 1.00,
-        "cov": "4/5",
-        "cov_pct": 80,
-        "acc": 3.0,
-        "com": 3.5,
-        "rel": 4.0,
-        "generated": "Según la evaluación base previa al verificador, los tres titulares principales fueron confundidos en el conteo pese a calcular la inversión acumulada (USD 6,589.40 millones).",
-        "reference": "Los tres titulares con mayor cantidad de proyectos en el portafolio son SQM S.A. (3 proyectos), Compañía Contractual Minera Candelaria (2 proyectos) y Compañía Minera Teck Quebrada Blanca S.A. (2 proyectos), con una inversión conjunta de USD 6,589.40 millones.",
+        "mrr": 1.00, "ndcg": 1.00, "cov": "4/5", "cov_pct": 80,
+        "acc": 3.0, "com": 3.5, "rel": 4.0,
+        "generated": "Según la evaluación base previa al verificador, los tres titulares principales fueron confundidos en el conteo pese a calcular la inversión acumulada ($6,589.40 MM USD).",
+        "reference": "Los tres titulares con mayor cantidad de proyectos en el portafolio son SQM S.A. (3 proyectos), Compañía Contractual Minera Candelaria (2 proyectos) y Compañía Minera Teck Quebrada Blanca S.A. (2 proyectos), con una inversión conjunta de $6,589.40 millones de USD.",
         "feedback": "Este caso evidenció la importancia de incorporar el lazo de verificación contra evidencia antes de responder al usuario final.",
     },
 ]
 
+# ── Estilos CSS (alineados con la estética ejecutiva de V1) ──────────────────
 
-# ── Helper nativo para renderizar el flujo RAG paso a paso (01–08) ──────────
+st.markdown("""
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap');
 
-def _render_step_card(
-    col: Any,
+.stApp {
+    background-color: #f7f7f9;
+    color: #1f2937;
+    font-family: 'Plus Jakarta Sans', -apple-system, sans-serif !important;
+}
+html, body, [class*="css"], button, input, select, textarea {
+    font-family: 'Plus Jakarta Sans', sans-serif !important;
+}
+
+.block-container {
+    padding-top: 1.4rem !important;
+    padding-bottom: 1.5rem !important;
+}
+
+[data-testid="stForm"] {
+    background: #ffffff;
+    border: 1px solid #e5e7eb;
+    border-radius: 12px;
+    padding: 12px 14px;
+    box-shadow: 0 1px 2px 0 rgba(0,0,0,0.03);
+}
+.query-box-label {
+    font-size: 11px;
+    font-weight: 700;
+    color: #374151;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    margin: 0 0 6px 0;
+}
+.mem-compact-card {
+    border-radius: 12px;
+    padding: 10px 12px;
+    margin-bottom: 6px;
+    box-shadow: 0 1px 2px 0 rgba(0,0,0,0.03);
+}
+
+.mockup-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 0.75rem;
+    width: 100%;
+    background: #ffffff;
+    padding: 13px 20px;
+    border-radius: 16px;
+    box-shadow: 0 1px 3px 0 rgba(0,0,0,0.05), 0 1px 2px 0 rgba(0,0,0,0.03);
+    border-left: 5px solid #2563eb;
+    gap: 16px;
+    flex-wrap: wrap;
+}
+.mockup-title { font-size: 18px; font-weight: 700; letter-spacing: -0.02em; margin: 0; color: #111827 !important; }
+.mockup-sub { font-size: 12px; color: #4b5563 !important; margin: 4px 0 0 0; }
+.mockup-badge {
+    font-size: 11px; font-weight: 600; background: #eff6ff; color: #1e40af;
+    padding: 6px 14px; border-radius: 999px; white-space: nowrap; border: 1px solid #dbeafe;
+}
+
+.compare-panel {
+    background: #ffffff; border: 1px solid #e5e7eb; border-radius: 16px;
+    overflow: hidden; margin-bottom: 12px;
+    box-shadow: 0 4px 6px -1px rgba(0,0,0,0.05), 0 2px 4px -1px rgba(0,0,0,0.02);
+}
+.panel-header {
+    padding: 10px 18px; display: flex; align-items: center; gap: 8px;
+    border-bottom: 1px solid #f3f4f6;
+}
+.panel-badge {
+    font-size: 9px; font-weight: 700; padding: 3px 8px; border-radius: 999px;
+    letter-spacing: 0.05em; text-transform: uppercase;
+}
+.badge-norag { background: #fee2e2; color: #991b1b; }
+.badge-rag   { background: #dbeafe; color: #1e40af; }
+.panel-header-label { font-size: 12px; font-weight: 700; }
+.panel-body {
+    padding: 16px 18px; min-height: 210px; max-height: 580px; overflow-y: auto;
+    display: flex; flex-direction: column; gap: 12px;
+}
+.chat-turn {
+    display: flex; flex-direction: column; gap: 8px;
+    padding-bottom: 12px; border-bottom: 1px dashed #e5e7eb;
+}
+.chat-turn:last-child { border-bottom: none; padding-bottom: 0; }
+.msg-user {
+    align-self: flex-end; background: #f3f4f6; color: #1f2937;
+    font-size: 12px; font-weight: 500; padding: 8px 14px;
+    border-radius: 12px 12px 0 12px; max-width: 88%; line-height: 1.5; border: 1px solid #e5e7eb;
+}
+.msg-norag {
+    font-size: 12px; color: #7f1d1d; background: #fff5f5; border: 1px solid #fee2e2;
+    padding: 12px 16px; border-radius: 0 12px 12px 12px; line-height: 1.6;
+}
+.msg-rag {
+    font-size: 12px; color: #1f2937; background: #fcfdfe; border: 1px solid #e0e7ff;
+    padding: 12px 16px; border-radius: 0 12px 12px 12px; line-height: 1.6;
+}
+.msg-guardrail {
+    font-size: 12px; color: #92400e; background: #fffbeb; border: 1px solid #fcd34d;
+    padding: 12px 16px; border-radius: 0 12px 12px 12px; line-height: 1.6;
+}
+.memory-rewrite-pill {
+    align-self: flex-end; font-size: 9.5px; color: #1e40af; background: #eff6ff;
+    border: 1px solid #bfdbfe; border-radius: 8px; padding: 3px 9px; max-width: 92%;
+}
+.hallucination-flag {
+    display: inline-flex; align-items: center; gap: 6px; font-size: 10px; font-weight: 600;
+    color: #991b1b; background: #fef2f2; border: 1px solid #fecaca;
+    border-radius: 8px; padding: 4px 10px; margin-top: 2px; align-self: flex-start;
+}
+
+.sources-section { margin-top: 8px; border-top: 1px solid #f3f4f6; padding-top: 10px; }
+.sources-label {
+    font-size: 10px; font-weight: 700; color: #6b7280;
+    text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 6px;
+}
+.source-cards { max-height: 185px; overflow-y: auto; padding-right: 4px; }
+.source-card {
+    padding: 8px 12px; border-radius: 10px; background: #f8fafc;
+    border: 1px solid #e2e8f0; margin-bottom: 6px;
+}
+.source-doc { font-size: 11px; font-weight: 700; color: #1e3a8a; margin: 0; }
+.source-meta { font-size: 9.5px; color: #475569; margin: 2px 0 0 0; }
+.source-score {
+    font-size: 9.5px; font-weight: 600; color: #64748b; background: #f1f5f9;
+    padding: 2px 6px; border-radius: 4px; white-space: nowrap;
+}
+
+/* Flujo RAG paso a paso (estilo V1 adaptado a V2) */
+.flow-panel {
+    background: #ffffff; border: 1px solid #e5e7eb; border-radius: 16px;
+    padding: 16px 20px; margin-top: 14px; box-shadow: 0 1px 3px 0 rgba(0,0,0,0.05);
+}
+.flow-label {
+    font-size: 11px; font-weight: 700; color: #374151;
+    letter-spacing: 0.08em; text-transform: uppercase; margin-bottom: 12px;
+    display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;
+}
+.flow-legend { font-size: 9.5px; font-weight: 500; text-transform: none; letter-spacing: 0; color: #6b7280; }
+.flow-steps-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 10px;
+}
+@media (max-width: 960px) {
+    .flow-steps-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 560px) {
+    .flow-steps-grid { grid-template-columns: 1fr; }
+}
+.step-box {
+    border: 1px solid #e5e7eb; border-radius: 11px; padding: 10px 12px;
+    background: #f9fafb; min-height: 92px; transition: all 0.2s ease;
+    display: flex; flex-direction: column;
+}
+.step-box.active-step {
+    border-color: #3b82f6; background: #f0f6ff;
+    box-shadow: 0 3px 8px -2px rgba(37,99,235,0.10);
+}
+.step-box.blocked-step {
+    border-color: #f59e0b; background: #fffbeb;
+    box-shadow: 0 3px 8px -2px rgba(245,158,11,0.12);
+}
+.step-box.verified-step {
+    border-color: #16a34a; background: #f0fdf4;
+    box-shadow: 0 3px 8px -2px rgba(22,163,74,0.10);
+}
+.step-box.corrected-step {
+    border-color: #6366f1; background: #eef2ff;
+    box-shadow: 0 3px 8px -2px rgba(99,102,241,0.12);
+}
+.step-top {
+    display: flex; justify-content: space-between; align-items: center;
+    gap: 6px; margin-bottom: 4px;
+}
+.step-num { font-size: 10px; font-weight: 700; color: #9ca3af; }
+.step-box.active-step .step-num { color: #2563eb; }
+.step-box.blocked-step .step-num { color: #d97706; }
+.step-box.verified-step .step-num { color: #15803d; }
+.step-box.corrected-step .step-num { color: #4f46e5; }
+.step-meta-right { display: inline-flex; align-items: center; gap: 5px; }
+.step-time {
+    font-size: 9px; font-weight: 600; color: #64748b; background: #ffffff;
+    border: 1px solid #e2e8f0; border-radius: 999px; padding: 1px 6px;
+}
+.step-arrow { font-size: 11px; font-weight: 700; color: #cbd5e1; }
+.step-box.active-step .step-arrow { color: #3b82f6; }
+.step-box.verified-step .step-arrow { color: #16a34a; }
+.step-box.corrected-step .step-arrow { color: #6366f1; }
+.step-name { font-size: 11.5px; font-weight: 700; color: #111827; margin: 0 0 3px 0; }
+.step-box.active-step .step-name { color: #1d4ed8; }
+.step-box.blocked-step .step-name { color: #92400e; }
+.step-box.verified-step .step-name { color: #166534; }
+.step-box.corrected-step .step-name { color: #3730a3; }
+.step-detail { font-size: 9.8px; color: #4b5563; line-height: 1.45; margin: 0; }
+.chunk-preview {
+    margin-top: 6px; font-size: 8.8px; background: #dbeafe; color: #1e3a8a;
+    border-radius: 6px; padding: 4px 7px; line-height: 1.38; font-weight: 500;
+    word-break: break-word;
+}
+
+/* Evaluación y footer */
+.metric-value { font-size: 24px; font-weight: 800; line-height: 1; }
+.color-green { color: #15803d; }
+.color-blue { color: #1d4ed8; }
+.score-bar-wrap { background: #e5e7eb; border-radius: 999px; height: 5px; overflow: hidden; margin-top: 8px; }
+.score-bar { height: 100%; border-radius: 999px; }
+.bar-green { background: #22c55e; }
+.bar-blue { background: #3b82f6; }
+.sidebar-card {
+    background: #ffffff; border: 1px solid #e5e7eb; border-radius: 16px;
+    padding: 14px; margin-bottom: 12px; box-shadow: 0 1px 2px 0 rgba(0,0,0,0.05);
+}
+.sidebar-label {
+    font-size: 10px; font-weight: 700; color: #6b7280;
+    letter-spacing: 0.08em; text-transform: uppercase; margin-bottom: 10px;
+}
+.mockup-table {
+    width: 100%; border-collapse: collapse; background: #fff;
+    border: 1px solid #e5e7eb; border-radius: 16px; overflow: hidden;
+    font-size: 11.5px; box-shadow: 0 1px 3px 0 rgba(0,0,0,0.05);
+}
+.mockup-table th {
+    background: #f9fafb; border-bottom: 1px solid #e5e7eb; padding: 10px 16px;
+    font-size: 10px; font-weight: 700; color: #4b5563; text-transform: uppercase;
+    letter-spacing: 0.08em; text-align: left;
+}
+.mockup-table td { padding: 12px 16px; border-bottom: 1px solid #f3f4f6; color: #374151; }
+.mockup-table tr:last-child td { border-bottom: none; }
+.mockup-pill-cat { font-size: 9.5px; font-weight: 600; padding: 3px 9px; border-radius: 999px; display: inline-block; }
+.cat-direct_fact { background: #eff6ff; color: #1e40af; }
+.cat-conditional { background: #f0fdf4; color: #166534; }
+.cat-temporal { background: #EEF5FC; color: #0C447C; }
+.cat-comparative { background: #F3F0FA; color: #4A2D8B; }
+.cat-spanning { background: #FDE8E8; color: #8B1A1A; }
+.mockup-score-pill { font-size: 10px; font-weight: 600; padding: 2px 6px; border-radius: 4px; display: inline-block; }
+.score-hi { background: #EAF3DE; color: #27500A; }
+.score-mid { background: #FFF5E0; color: #7A4500; }
+.score-lo { background: #FDE8E8; color: #8B1A1A; }
+
+/* Resumen visual superior (cómo funciona en 4 pasos) */
+.how-strip {
+    background: #ffffff; border: 1px solid #e5e7eb; border-radius: 14px;
+    padding: 11px 16px; margin-bottom: 0.75rem;
+    box-shadow: 0 1px 2px rgba(0,0,0,0.03);
+}
+.how-text {
+    font-size: 11.5px; color: #374151; line-height: 1.5; margin: 0 0 8px 0;
+}
+.mini-flow {
+    display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
+}
+.mini-step {
+    display: inline-flex; align-items: center; gap: 6px; background: #f8fafc;
+    border: 1px solid #e2e8f0; border-radius: 9px; padding: 5px 10px;
+    font-size: 10.5px; color: #1e293b; flex: 1 1 170px;
+}
+.mini-step-num {
+    font-size: 9.5px; font-weight: 800; color: #2563eb; background: #eff6ff;
+    border: 1px solid #bfdbfe; border-radius: 999px; padding: 1px 6px; flex-shrink: 0;
+}
+.mini-step-sub {
+    font-size: 9.2px; color: #64748b; display: block; line-height: 1.25;
+}
+.mini-arrow {
+    color: #93c5fd; font-weight: 700; font-size: 12px; flex: 0 0 auto;
+}
+
+/* Sección inferior explicativa: contexto, alcance y glosario */
+.context-guide-panel {
+    background: #ffffff; border: 1px solid #e5e7eb; border-left: 4px solid #2563eb;
+    border-radius: 16px; padding: 18px 20px; margin-top: 18px;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.04);
+}
+.context-guide-title {
+    font-size: 12.5px; font-weight: 700; color: #111827; margin: 0 0 8px 0;
+}
+.context-guide-text {
+    font-size: 11.5px; color: #374151; line-height: 1.65; margin: 0 0 12px 0;
+}
+.scope-grid {
+    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px; margin-bottom: 14px;
+}
+@media (max-width: 720px) {
+    .scope-grid { grid-template-columns: 1fr; }
+}
+.scope-box {
+    background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px;
+    padding: 10px 12px; font-size: 10.8px; color: #334155; line-height: 1.55;
+}
+.glossary-label {
+    font-size: 10.5px; font-weight: 700; color: #4b5563;
+    text-transform: uppercase; letter-spacing: 0.07em; margin: 0 0 8px 0;
+}
+.glossary-grid {
+    display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px;
+}
+@media (max-width: 960px) {
+    .glossary-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 560px) {
+    .glossary-grid { grid-template-columns: 1fr; }
+}
+.glossary-card {
+    background: #f9fafb; border: 1px solid #e5e7eb; border-radius: 10px;
+    padding: 10px 12px;
+}
+.glossary-term {
+    font-size: 11px; font-weight: 800; color: #1e3a8a; margin: 0 0 2px 0;
+}
+.glossary-full {
+    font-size: 9.5px; font-weight: 600; color: #2563eb; margin: 0 0 4px 0;
+}
+.glossary-desc {
+    font-size: 10px; color: #4b5563; line-height: 1.48; margin: 0;
+}
+
+.app-footer {
+    margin-top: 20px; padding: 12px 18px; background: #ffffff;
+    border: 1px solid #e5e7eb; border-radius: 12px;
+    display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;
+}
+.footer-left { font-size: 10.5px; font-weight: 700; color: #6b7280; text-transform: uppercase; letter-spacing: 0.08em; }
+.api-badges { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; font-size: 10px; color: #374151; }
+.api-badge { display: inline-flex; align-items: center; gap: 5px; }
+.api-badge-dot { width: 6px; height: 6px; border-radius: 50%; display: inline-block; }
+.footer-sep { color: #d1d5db; }
+</style>
+""", unsafe_allow_html=True)
+
+
+# ── Helper de renderizado del Flujo RAG paso a paso (01–08) ──────────────────
+
+def _step_card_html(
     num: str,
     name: str,
     detail: str,
-    state_label: str = "Listo",
-    state_icon: str = ":material/radio_button_unchecked:",
-    badge_color: str = "gray",
+    css_class: str = "step-box",
+    indicator: str = "→",
     time_seconds: Optional[float] = None,
-    preview_text: str = "",
-) -> None:
-    """Dibuja una tarjeta nativa del pipeline usando badge (color + texto + icono)."""
-    with col.container(border=True, height="stretch"):
-        with st.container(
-            horizontal=True,
-            horizontal_alignment="distribute",
-            vertical_alignment="center",
-            gap="small",
-        ):
-            st.badge(f"{num} · {state_label}", icon=state_icon, color=badge_color)
-            if time_seconds is not None:
-                st.caption(f"{float(time_seconds):.2f}s")
-        st.markdown(f"**{name}**")
-        st.caption(detail)
-        if preview_text:
-            st.caption(preview_text)
+    preview_html: str = "",
+) -> str:
+    """Construye una tarjeta individual del pipeline paso a paso."""
+    time_badge = (
+        f'<span class="step-time">{float(time_seconds):.2f}s</span>'
+        if time_seconds is not None
+        else ""
+    )
+    return (
+        f'<div class="{css_class}">'
+        '<div class="step-top">'
+        f'<span class="step-num">{num}</span>'
+        f'<span class="step-meta-right">{time_badge}<span class="step-arrow">{indicator}</span></span>'
+        '</div>'
+        f'<p class="step-name">{name}</p>'
+        f'<p class="step-detail">{detail}</p>'
+        f'{preview_html}'
+        '</div>'
+    )
 
 
 def _render_pipeline_steps(last_turn: Optional[Dict[str, Any]], memory_used: int) -> None:
-    """Renderiza los 8 pasos del pipeline RAG agéntico en dos filas nativas de 4 columnas."""
-    with st.container(border=True):
-        with st.container(
-            horizontal=True,
-            horizontal_alignment="distribute",
-            vertical_alignment="center",
-            gap="small",
-        ):
-            heading = (
-                "Flujo RAG agéntico — cómo se procesó el último turno"
-                if last_turn
-                else "Flujo RAG agéntico — cómo se construye la respuesta"
-            )
-            legend = (
-                "Pasos resaltados según el recorrido real"
-                if last_turn
-                else "Envía una consulta para ver cada paso en vivo"
-            )
-            st.markdown(f"**:material/account_tree: {heading}**")
-            st.caption(legend)
-
-        row_1 = st.columns(4, gap="small")
-        row_2 = st.columns(4, gap="small")
-
-        if not last_turn:
-            idle_steps = [
-                ("01", "Query + memoria", f"Contextualiza preguntas de seguimiento (máx. {MAX_HISTORY_TURNS} preguntas)"),
-                ("02", "Guardrails y router", "Valida dominio SEIA (91 proyectos) y bloquea consultas fuera de tema"),
-                ("03", "Decomposer", "Divide preguntas complejas en sub-consultas paralelas"),
-                ("04", "Pre-filtro y retrieval (k=20/25)", "Filtra por proyecto o región y busca en 149k fragmentos o resumen global"),
-                ("05", "LLM reranker (RankGPT)", "Evalúa los fragmentos recuperados y selecciona los 2–6 más útiles"),
-                ("06", "Metadatos y atribución", "Adjunta proyecto, titular, RCA y documento real (PAC / autoridad / titular)"),
-                ("07", "Síntesis", "Integra memoria, contexto e insumos en una respuesta clara y citada"),
-                ("08", "Verificador de evidencia", "Contrasta cifras y nombres contra las fuentes y elimina jerga interna"),
-            ]
-            for col, (num, name, detail) in zip([*row_1, *row_2], idle_steps):
-                _render_step_card(col, num, name, detail)
-            return
-
-        steps: List[Dict[str, Any]] = last_turn.get("steps") or []
-        is_blocked = bool(last_turn.get("blocked", False))
-        rewritten = str(last_turn.get("standalone_query") or last_turn.get("user_query") or "")
-        was_rewritten = (
-            not is_blocked
-            and rewritten.strip().lower() != str(last_turn.get("user_query") or "").strip().lower()
-        )
-
-        exp_steps = [s for s in steps if s.get("agent") == "Expedientes"]
-        glb_steps = [s for s in steps if s.get("agent") == "ReporteConsolidado"]
-        ver_step = next((s for s in steps if s.get("agent") == "Verificador"), None)
-        guard_step = next((s for s in steps if s.get("agent") == "Guardrail"), None)
-        fb_steps = [s for s in exp_steps if s.get("feedback_from")]
-        total_sub = len(exp_steps) + len(glb_steps)
-
-        # 01 Query + memoria
-        _render_step_card(
-            row_1[0],
-            "01",
-            "Query + memoria",
-            f"Memoria activa ({memory_used}/{MAX_HISTORY_TURNS} preguntas)",
-            state_label="Activo",
-            state_icon=":material/check_circle:",
-            badge_color="blue",
-            preview_text=f":material/psychology: Reescrita: {rewritten[:95]}" if was_rewritten else "",
-        )
-
-        # 02 Guardrails y router
-        if is_blocked:
-            reason = str(last_turn.get("block_reason") or "fuera_de_tema")
-            guard_t = float(guard_step.get("time_seconds", 0.0)) if guard_step else None
-            _render_step_card(
-                row_1[1],
+    """Renderiza el pipeline lineal paso a paso (01 a 08) al estilo V1 adaptado a V2."""
+    if not last_turn:
+        cards = [
+            _step_card_html(
+                "01",
+                "Query + Memoria",
+                f"Contextualiza preguntas de seguimiento (máx. {MAX_HISTORY_TURNS} preguntas)",
+            ),
+            _step_card_html(
                 "02",
-                "Guardrails y router",
-                f"Bloqueado ({reason}) antes de consultar expedientes",
-                state_label="Bloqueado",
-                state_icon=":material/shield:",
-                badge_color="orange",
-                time_seconds=guard_t,
-            )
-        else:
-            _render_step_card(
-                row_1[1],
-                "02",
-                "Guardrails y router",
-                "Dominio SEIA válido; consulta enrutada correctamente",
-                state_label="Válido",
-                state_icon=":material/verified_user:",
-                badge_color="blue",
-            )
-
-        # 03 Decomposer
-        if is_blocked:
-            _render_step_card(
-                row_1[2],
+                "Guardrails & Router",
+                "Valida dominio SEIA (91 proyectos) y bloquea consultas fuera de tema",
+            ),
+            _step_card_html(
                 "03",
                 "Decomposer",
-                "Omitido por bloqueo preventivo",
-                state_label="Omitido",
-                state_icon=":material/block:",
-                badge_color="gray",
-            )
-        else:
-            if exp_steps and glb_steps:
-                target_label = "expedientes y resumen global"
-            elif glb_steps:
-                target_label = "resumen global"
-            else:
-                target_label = "expedientes"
-            _render_step_card(
-                row_1[2],
-                "03",
-                "Decomposer",
-                f"{total_sub} sub-consulta(s) en paralelo ({target_label})",
-                state_label="Activo",
-                state_icon=":material/call_split:",
-                badge_color="blue",
-            )
-
-        # 04 Pre-filtro y retrieval (k=20/25)
-        if is_blocked:
-            _render_step_card(
-                row_1[3],
+                "Divide preguntas complejas en sub-consultas paralelas",
+            ),
+            _step_card_html(
                 "04",
-                "Pre-filtro y retrieval (k=20/25)",
-                "No ejecutado (consulta interceptada)",
-                state_label="Omitido",
-                state_icon=":material/block:",
-                badge_color="gray",
-            )
-        else:
-            ret_time = sum(float(s.get("time_seconds", 0.0)) for s in [*exp_steps, *glb_steps])
-            if exp_steps:
-                n_exp_sources = sum(len(s.get("sources") or []) for s in exp_steps)
-                s4_detail = f"{len(exp_steps)} búsqueda(s) en expedientes · {n_exp_sources} fuente(s)"
-                if fb_steps:
-                    s4_detail += " · complementó resumen global"
-                preview_lines: List[str] = []
-                filters = [str(s.get("filter_used")) for s in exp_steps if s.get("filter_used")]
-                if filters:
-                    preview_lines.append(f"Filtro: {filters[0][:80]}")
-                exp_sources = [src for s in exp_steps for src in (s.get("sources") or [])]
-                for src in exp_sources[:2]:
-                    doc_lbl = str(src.get("doc") or "Expediente")[:52]
-                    sec_lbl = str(src.get("seccion") or "")
-                    sc_lbl = str(src.get("score") or "")
-                    preview_lines.append(f"{doc_lbl} · {sec_lbl} · sim {sc_lbl}")
-                s4_preview = " | ".join(preview_lines)
-            else:
-                s4_detail = "Lectura directa del resumen agregado del portafolio (91 proyectos)"
-                s4_preview = ""
-            _render_step_card(
-                row_1[3],
-                "04",
-                "Pre-filtro y retrieval (k=20/25)",
-                s4_detail,
-                state_label="Activo",
-                state_icon=":material/search:",
-                badge_color="blue",
-                time_seconds=ret_time,
-                preview_text=s4_preview,
-            )
-
-        # 05 LLM reranker (RankGPT)
-        if not is_blocked and exp_steps:
-            _render_step_card(
-                row_2[0],
+                "Pre-filtro & Retrieval (k=20/25)",
+                "Filtra por proyecto/región y busca en LanceDB (149k fragmentos) o resumen global",
+            ),
+            _step_card_html(
                 "05",
-                "LLM reranker (RankGPT)",
-                "RankGPT priorizó los fragmentos más relevantes y descartó ruido",
-                state_label="Activo",
-                state_icon=":material/sort:",
-                badge_color="blue",
-            )
-        else:
-            _render_step_card(
-                row_2[0],
-                "05",
-                "LLM reranker (RankGPT)",
-                "Omitido por bloqueo" if is_blocked else "No requerido (consulta sobre resumen global del portafolio)",
-                state_label="Omitido",
-                state_icon=":material/remove_circle_outline:",
-                badge_color="gray",
-            )
-
-        # 06 Metadatos y atribución
-        if not is_blocked:
-            n_total_sources = len(last_turn.get("sources") or [])
-            _render_step_card(
-                row_2[1],
+                "LLM Reranker (RankGPT)",
+                "Evalúa los fragmentos recuperados y selecciona los 2–6 más útiles",
+            ),
+            _step_card_html(
                 "06",
-                "Metadatos y atribución",
-                f"{n_total_sources} fuente(s) trazable(s) con documento real y atribución",
-                state_label="Activo",
-                state_icon=":material/source:",
-                badge_color="blue",
-            )
-        else:
-            _render_step_card(
-                row_2[1],
-                "06",
-                "Metadatos y atribución",
-                "Omitido por bloqueo",
-                state_label="Omitido",
-                state_icon=":material/block:",
-                badge_color="gray",
-            )
-
-        # 07 Síntesis
-        if not is_blocked:
-            s7_detail = (
-                f"Integró {total_sub} insumo(s) manteniendo cifras, fechas y citas"
-                if total_sub > 1
-                else "Consolidación directa manteniendo cifras y citas"
-            )
-            _render_step_card(
-                row_2[2],
+                "Metadatos y Atribución",
+                "Adjunta proyecto, titular, RCA y documento real (PAC / autoridad / titular)",
+            ),
+            _step_card_html(
                 "07",
                 "Síntesis",
-                s7_detail,
-                state_label="Activo",
-                state_icon=":material/auto_awesome:",
-                badge_color="blue",
-            )
-        else:
-            _render_step_card(
-                row_2[2],
-                "07",
-                "Síntesis",
-                "Aviso de ámbito/seguridad (no consume memoria)",
-                state_label="Omitido",
-                state_icon=":material/block:",
-                badge_color="gray",
-            )
-
-        # 08 Verificador de evidencia
-        if not is_blocked and ver_step:
-            audit_status = str(ver_step.get("audit_status") or "verificado")
-            is_corrected = audit_status == "corregido"
-            _render_step_card(
-                row_2[3],
+                "Integra memoria, contexto e insumos en una respuesta clara y citada",
+            ),
+            _step_card_html(
                 "08",
-                "Verificador de evidencia",
-                "Ajustado para alinearlo con la evidencia" if is_corrected else "Contrastado contra evidencia sin discrepancias",
-                state_label="Corregido" if is_corrected else "Verificado",
-                state_icon=":material/fact_check:" if is_corrected else ":material/verified:",
-                badge_color="violet" if is_corrected else "green",
-                time_seconds=float(ver_step.get("time_seconds", 0.0)),
-                preview_text=str(ver_step.get("answer") or ""),
-            )
-        else:
-            _render_step_card(
-                row_2[3],
-                "08",
-                "Verificador de evidencia",
-                "Omitido por bloqueo" if is_blocked else "Sin auditoría adicional",
-                state_label="Omitido",
-                state_icon=":material/remove_circle_outline:",
-                badge_color="gray",
-            )
+                "Verificador de Evidencia",
+                "Contrasta cifras y nombres contra las fuentes y elimina jerga interna",
+                indicator="✓",
+            ),
+        ]
+        st.markdown(
+            '<div class="flow-panel">'
+            '<div class="flow-label">'
+            '<span>Flujo RAG Agéntico — cómo se construye la respuesta</span>'
+            '<span class="flow-legend">Envía una consulta para ver cada paso en vivo</span>'
+            '</div>'
+            f'<div class="flow-steps-grid">{"".join(cards)}</div>'
+            '</div>',
+            unsafe_allow_html=True,
+        )
+        return
 
-
-# ── Encabezado compacto ──────────────────────────────────────────────────────
-
-col_title, col_author = st.columns([3, 1.3], vertical_alignment="center")
-with col_title:
-    st.markdown("## :material/travel_explore: SEIA RAG — Explorador de expedientes ambientales")
-    st.caption("RAG agéntico sobre 91 megaproyectos mineros en Chile · 149.341 fragmentos de expedientes reales")
-with col_author:
-    with st.container(horizontal_alignment="right", gap=None):
-        st.badge("Portafolio · Fernando Barrera G.", icon=":material/workspace_premium:", color="primary")
-        st.caption("Data Scientist · LLM Engineer · RAG Specialist")
-        st.caption("[barrera.fdo@outlook.com](mailto:barrera.fdo@outlook.com)")
-
-# ── Resumen visual superior (diagrama corto en 4 pasos) ──────────────────────
-
-with st.container(border=True):
-    st.markdown(
-        "**Cómo funciona:** audita 91 megaproyectos mineros en Chile comparando en vivo un modelo sin documentos "
-        "(:red-badge[SIN RAG]) frente a un flujo agéntico con citas reales y verificación (:blue-badge[CON RAG])."
+    steps: List[Dict[str, Any]] = last_turn.get("steps") or []
+    is_blocked = bool(last_turn.get("blocked", False))
+    rewritten = str(last_turn.get("standalone_query") or last_turn.get("user_query") or "")
+    was_rewritten = (
+        not is_blocked
+        and rewritten.strip().lower() != str(last_turn.get("user_query") or "").strip().lower()
     )
-    m1, m2, m3, m4 = st.columns(4, gap="small")
-    m1.markdown(":blue[:material/chat:] **1. Consulta + memoria**  \n:small[Entiende seguimientos (5 turnos)]")
-    m2.markdown(":blue[:material/shield:] **2. Guardrails y enrutador**  \n:small[Expedientes o resumen global]")
-    m3.markdown(":blue[:material/search:] **3. Retrieval + reranker**  \n:small[Pre-filtro y selección RankGPT]")
-    m4.markdown(":green[:material/verified:] **4. Síntesis verificada**  \n:small[Contrasta cifras y cita fuentes]")
+
+    exp_steps = [s for s in steps if s.get("agent") == "Expedientes"]
+    glb_steps = [s for s in steps if s.get("agent") == "ReporteConsolidado"]
+    ver_step = next((s for s in steps if s.get("agent") == "Verificador"), None)
+    guard_step = next((s for s in steps if s.get("agent") == "Guardrail"), None)
+    fb_steps = [s for s in exp_steps if s.get("feedback_from")]
+    total_sub = len(exp_steps) + len(glb_steps)
+
+    # 01 Query + Memoria
+    s1_preview = (
+        f'<div class="chunk-preview">🧠 {html.escape(rewritten[:95])}</div>'
+        if was_rewritten
+        else ""
+    )
+    c1 = _step_card_html(
+        "01",
+        "Query + Memoria",
+        f"Memoria activa ({memory_used}/{MAX_HISTORY_TURNS} preguntas)",
+        css_class="step-box active-step",
+        preview_html=s1_preview,
+    )
+
+    # 02 Guardrails & Router
+    if is_blocked:
+        reason = html.escape(str(last_turn.get("block_reason") or "fuera_de_tema"))
+        guard_t = float(guard_step.get("time_seconds", 0.0)) if guard_step else None
+        c2 = _step_card_html(
+            "02",
+            "Guardrails & Router",
+            f"🛡️ Bloqueado ({reason}) antes de consultar expedientes",
+            css_class="step-box blocked-step",
+            time_seconds=guard_t,
+        )
+    else:
+        c2 = _step_card_html(
+            "02",
+            "Guardrails & Router",
+            "✅ Dominio SEIA válido · consulta enrutada correctamente",
+            css_class="step-box active-step",
+        )
+
+    # 03 Decomposer
+    if is_blocked:
+        c3 = _step_card_html(
+            "03",
+            "Decomposer",
+            "Omitido por bloqueo preventivo",
+        )
+    else:
+        if exp_steps and glb_steps:
+            target_label = "expedientes y resumen global"
+        elif glb_steps:
+            target_label = "resumen global"
+        else:
+            target_label = "expedientes"
+        c3 = _step_card_html(
+            "03",
+            "Decomposer",
+            f"{total_sub} sub-consulta(s) en paralelo ({target_label})",
+            css_class="step-box active-step",
+        )
+
+    # 04 Pre-filtro & Retrieval (k=20/25)
+    if is_blocked:
+        c4 = _step_card_html(
+            "04",
+            "Pre-filtro & Retrieval (k=20/25)",
+            "No ejecutado (consulta interceptada)",
+        )
+    else:
+        ret_time = sum(float(s.get("time_seconds", 0.0)) for s in [*exp_steps, *glb_steps])
+        if exp_steps:
+            n_exp_sources = sum(len(s.get("sources") or []) for s in exp_steps)
+            s4_detail = f"{len(exp_steps)} búsqueda(s) en expedientes · {n_exp_sources} fuente(s)"
+            if fb_steps:
+                s4_detail += " · complementó resumen global"
+            preview_lines: List[str] = []
+            filters = [str(s.get("filter_used")) for s in exp_steps if s.get("filter_used")]
+            if filters:
+                preview_lines.append(f"Filtro: {html.escape(filters[0][:85])}")
+            exp_sources = [src for s in exp_steps for src in (s.get("sources") or [])]
+            for src in exp_sources[:2]:
+                doc_lbl = html.escape(str(src.get("doc") or "Expediente")[:58])
+                sec_lbl = html.escape(str(src.get("seccion") or ""))
+                sc_lbl = html.escape(str(src.get("score") or ""))
+                preview_lines.append(f"{doc_lbl} · {sec_lbl} · sim {sc_lbl}")
+            s4_preview = (
+                f'<div class="chunk-preview">{"<br>".join(preview_lines)}</div>'
+                if preview_lines
+                else ""
+            )
+        else:
+            s4_detail = "Lectura directa del resumen agregado del portafolio (91 proyectos)"
+            s4_preview = ""
+        c4 = _step_card_html(
+            "04",
+            "Pre-filtro & Retrieval (k=20/25)",
+            s4_detail,
+            css_class="step-box active-step",
+            time_seconds=ret_time,
+            preview_html=s4_preview,
+        )
+
+    # 05 LLM Reranker (RankGPT)
+    if not is_blocked and exp_steps:
+        c5 = _step_card_html(
+            "05",
+            "LLM Reranker (RankGPT)",
+            "RankGPT priorizó los fragmentos más relevantes y descartó ruido",
+            css_class="step-box active-step",
+        )
+    else:
+        c5 = _step_card_html(
+            "05",
+            "LLM Reranker (RankGPT)",
+            "Omitido por bloqueo" if is_blocked else "No requerido (consulta sobre resumen global del portafolio)",
+        )
+
+    # 06 Metadatos y Atribución
+    if not is_blocked:
+        n_total_sources = len(last_turn.get("sources") or [])
+        c6 = _step_card_html(
+            "06",
+            "Metadatos y Atribución",
+            f"{n_total_sources} fuente(s) trazable(s) con documento real y atribución",
+            css_class="step-box active-step",
+        )
+    else:
+        c6 = _step_card_html(
+            "06",
+            "Metadatos y Atribución",
+            "Omitido por bloqueo",
+        )
+
+    # 07 Síntesis
+    if not is_blocked:
+        s7_detail = (
+            f"Integró {total_sub} insumo(s) manteniendo cifras, fechas y citas"
+            if total_sub > 1
+            else "Consolidación directa manteniendo cifras y citas"
+        )
+        c7 = _step_card_html(
+            "07",
+            "Síntesis",
+            s7_detail,
+            css_class="step-box active-step",
+        )
+    else:
+        c7 = _step_card_html(
+            "07",
+            "Síntesis",
+            "Aviso de ámbito/seguridad (no consume memoria)",
+        )
+
+    # 08 Verificador de Evidencia
+    if not is_blocked and ver_step:
+        audit_status = str(ver_step.get("audit_status") or "verificado")
+        is_corrected = audit_status == "corregido"
+        s8_cls = "step-box corrected-step" if is_corrected else "step-box verified-step"
+        s8_detail = "🔧 Corregido contra evidencia" if is_corrected else "✅ Verificado contra evidencia"
+        ver_summary = html.escape(str(ver_step.get("answer") or ""))
+        s8_preview = f'<div class="chunk-preview">{ver_summary}</div>' if ver_summary else ""
+        c8 = _step_card_html(
+            "08",
+            "Verificador de Evidencia",
+            s8_detail,
+            css_class=s8_cls,
+            indicator="✓",
+            time_seconds=float(ver_step.get("time_seconds", 0.0)),
+            preview_html=s8_preview,
+        )
+    else:
+        c8 = _step_card_html(
+            "08",
+            "Verificador de Evidencia",
+            "Omitido por bloqueo" if is_blocked else "Sin auditoría adicional",
+            indicator="✓",
+        )
+
+    st.markdown(
+        '<div class="flow-panel">'
+        '<div class="flow-label">'
+        '<span>Flujo RAG Agéntico — cómo se procesó el último turno</span>'
+        '<span class="flow-legend">Pasos resaltados según el recorrido real del último turno</span>'
+        '</div>'
+        f'<div class="flow-steps-grid">{c1}{c2}{c3}{c4}{c5}{c6}{c7}{c8}</div>'
+        '</div>',
+        unsafe_allow_html=True,
+    )
+
+
+# ── Header compacto (directo al grano para audiencia pública) ────────────────
+
+st.markdown("""
+<div class="mockup-header">
+  <div>
+    <p class="mockup-title">SEIA RAG — Explorador de expedientes ambientales</p>
+    <p class="mockup-sub">RAG agéntico sobre 91 megaproyectos mineros en Chile · 149.341 fragmentos de expedientes reales</p>
+  </div>
+  <div style="display:flex; flex-direction:column; align-items:flex-end; gap:5px; flex-shrink:0;">
+    <span class="mockup-badge">Portafolio · Fernando Barrera G.</span>
+    <span style="font-size:10px; color:#6b7280;">Data Scientist &nbsp;·&nbsp; LLM Engineer &nbsp;·&nbsp; RAG Specialist</span>
+    <a href="mailto:barrera.fdo@outlook.com" style="font-size:10px; color:#2563eb; text-decoration:none;">barrera.fdo@outlook.com</a>
+  </div>
+</div>
+""", unsafe_allow_html=True)
+
+st.markdown("""
+<div class="how-strip">
+  <p class="how-text">
+    <b>Cómo funciona:</b> audita <b>91 megaproyectos mineros en Chile</b> (149.341 fragmentos de expedientes reales) contrastando en vivo un modelo sin documentos (<b>SIN RAG</b>) frente a un flujo agéntico con citas reales y verificación de evidencia (<b>CON RAG</b>).
+  </p>
+  <div class="mini-flow">
+    <div class="mini-step">
+      <span class="mini-step-num">1</span>
+      <span><b>Consulta + Memoria</b><span class="mini-step-sub">Entiende seguimientos (5 turnos)</span></span>
+    </div>
+    <span class="mini-arrow">→</span>
+    <div class="mini-step">
+      <span class="mini-step-num">2</span>
+      <span><b>Guardrails &amp; Enrutador</b><span class="mini-step-sub">Expedientes o resumen global</span></span>
+    </div>
+    <span class="mini-arrow">→</span>
+    <div class="mini-step">
+      <span class="mini-step-num">3</span>
+      <span><b>Retrieval + Reranker</b><span class="mini-step-sub">Pre-filtro + selección RankGPT</span></span>
+    </div>
+    <span class="mini-arrow">→</span>
+    <div class="mini-step">
+      <span class="mini-step-num">4</span>
+      <span><b>Síntesis Verificada</b><span class="mini-step-sub">Contrasta cifras y cita fuentes</span></span>
+    </div>
+  </div>
+</div>
+""", unsafe_allow_html=True)
 
 
 # ── Pestañas ─────────────────────────────────────────────────────────────────
@@ -556,7 +887,7 @@ with st.container(border=True):
 tab_rag, tab_eval = st.tabs([":material/smart_toy: RAG Agéntico", ":material/analytics: Evaluación"])
 
 # ==============================================================================
-# TAB 1: RAG AGÉNTICO
+# TAB 1: RAG AGÉNTICO (ejecución en vivo + SIN RAG vs CON RAG + flujo 01–08)
 # ==============================================================================
 with tab_rag:
     if "chat_history" not in st.session_state:
@@ -566,6 +897,7 @@ with tab_rag:
     if st.session_state.pop("clear_custom_input", False):
         st.session_state.custom_query_input = ""
 
+    # Estado de memoria (5 preguntas)
     valid_turns_count = sum(1 for t in st.session_state.chat_history if not t.get("blocked"))
     memory_used = min(valid_turns_count, MAX_HISTORY_TURNS)
     remaining_questions = max(MAX_HISTORY_TURNS - valid_turns_count, 0)
@@ -574,16 +906,35 @@ with tab_rag:
     dropdown_options: List[tuple] = []
     for p in personas:
         for q_item in p["preguntas"]:
-            label = f"[{p['nombre']}] — {q_item['q']}"
+            label = f"{p['emoji']} [{p['nombre']}] — {q_item['q']}"
             dropdown_options.append((label, q_item["q"]))
 
-    col_custom, col_presets, col_mem = st.columns([1.35, 1.65, 0.78], gap="medium")
+    col_presets, col_custom, col_mem = st.columns([1.65, 1.35, 0.72], gap="medium")
+
+    with col_presets:
+        with st.form("preset_query_form", clear_on_submit=False):
+            st.markdown('<p class="query-box-label">🚨 Selecciona una consulta de contingencia / ejemplo</p>', unsafe_allow_html=True)
+            selected_label = st.selectbox(
+                label="Preguntas de contingencia y ejemplo:",
+                options=[opt[0] for opt in dropdown_options],
+                index=0,
+                key="preset_selector",
+                disabled=memory_exhausted,
+                label_visibility="collapsed",
+            )
+            preset_clicked = st.form_submit_button(
+                "Ejecutar consulta seleccionada",
+                icon=":material/play_arrow:",
+                type="primary",
+                width="stretch",
+                disabled=memory_exhausted,
+            )
 
     with col_custom:
-        with st.form("custom_query_form", clear_on_submit=False, border=True):
-            st.markdown("**:material/edit_note: Escribe tu pregunta aquí**")
+        with st.form("custom_query_form", clear_on_submit=False):
+            st.markdown('<p class="query-box-label">✍️ O escribe tu propia pregunta</p>', unsafe_allow_html=True)
             custom_q = st.text_input(
-                label="Escribe tu pregunta sobre el SEIA",
+                label="Escribe tu pregunta sobre el SEIA:",
                 key="custom_query_input",
                 placeholder=(
                     f"Memoria agotada ({MAX_HISTORY_TURNS}/{MAX_HISTORY_TURNS}) — reinicia a la derecha"
@@ -601,68 +952,56 @@ with tab_rag:
                 disabled=memory_exhausted,
             )
 
-    with col_presets:
-        with st.form("preset_query_form", clear_on_submit=False, border=True):
-            st.markdown("**:material/crisis_alert: O selecciona una de contingencia / ejemplo**")
-            selected_label = st.selectbox(
-                label="Preguntas de contingencia y ejemplo",
-                options=[opt[0] for opt in dropdown_options],
-                index=0,
-                key="preset_selector",
-                disabled=memory_exhausted,
-                label_visibility="collapsed",
-            )
-            preset_clicked = st.form_submit_button(
-                "Ejecutar consulta seleccionada",
-                icon=":material/play_arrow:",
-                type="primary",
-                width="stretch",
-                disabled=memory_exhausted,
-            )
-
     with col_mem:
         if memory_exhausted:
-            mem_color = "red"
+            mem_bg, mem_border, mem_title_color, mem_text_color, bar_fill = "#FEF2F2", "#FCA5A5", "#991B1B", "#7F1D1D", "#EF4444"
+            status_icon = "🔒"
             mem_micro = "Límite alcanzado · reinicia"
         elif remaining_questions == 1:
-            mem_color = "orange"
-            mem_micro = "Última disp. · Guardrails SEIA"
+            mem_bg, mem_border, mem_title_color, mem_text_color, bar_fill = "#FFFBEB", "#FCD34D", "#92400E", "#78350F", "#F59E0B"
+            status_icon = "⚠️"
+            mem_micro = "Última disp. · 🛡️ SEIA"
         else:
-            mem_color = "blue"
-            mem_micro = f"{remaining_questions} disp. · Guardrails SEIA"
+            mem_bg, mem_border, mem_title_color, mem_text_color, bar_fill = "#EFF6FF", "#93C5FD", "#1E3A8A", "#1E40AF", "#2563EB"
+            status_icon = "🧠"
+            mem_micro = f"{remaining_questions} disp. · 🛡️ Guardrails"
 
-        with st.container(border=True, height="stretch"):
-            with st.container(
-                horizontal=True,
-                horizontal_alignment="distribute",
-                vertical_alignment="center",
-                gap="small",
-            ):
-                st.markdown("**:material/memory: Memoria**")
-                st.badge(f"{memory_used}/{MAX_HISTORY_TURNS}", color=mem_color)
-            st.progress(memory_used / MAX_HISTORY_TURNS)
-            st.caption(mem_micro)
-            reset_label = "Nueva sesión" if memory_exhausted else "Reiniciar"
-            reset_icon = ":material/refresh:" if memory_exhausted else ":material/delete:"
-            if st.button(
-                reset_label,
-                icon=reset_icon,
-                width="stretch",
-                disabled=len(st.session_state.chat_history) == 0,
-                key="reset_chat_btn",
-            ):
-                st.session_state.chat_history = []
-                st.session_state.clear_custom_input = True
-                st.rerun()
+        segments_html = "".join(
+            f'<div style="flex:1; height:5px; border-radius:999px; background:{bar_fill if i < memory_used else "#E2E8F0"};"></div>'
+            for i in range(MAX_HISTORY_TURNS)
+        )
+        st.markdown(
+            f'<div class="mem-compact-card" style="background:{mem_bg}; border:1px solid {mem_border};">'
+            '<div style="display:flex; justify-content:space-between; align-items:center; gap:6px; margin-bottom:6px;">'
+            f'<span style="font-size:10.5px; font-weight:700; color:{mem_title_color};">{status_icon} Memoria</span>'
+            f'<span style="font-size:10px; font-weight:700; color:{mem_title_color}; background:#ffffff; border:1px solid {mem_border}; padding:1px 7px; border-radius:999px;">{memory_used}/{MAX_HISTORY_TURNS}</span>'
+            '</div>'
+            f'<div style="display:flex; gap:4px; margin-bottom:5px;">{segments_html}</div>'
+            f'<p style="font-size:9.5px; color:{mem_text_color}; margin:0; line-height:1.3;">{mem_micro}</p>'
+            '</div>',
+            unsafe_allow_html=True,
+        )
+        reset_label = "Nueva sesión" if memory_exhausted else "Reiniciar"
+        reset_icon = ":material/refresh:" if memory_exhausted else ":material/delete:"
+        if st.button(
+            reset_label,
+            icon=reset_icon,
+            width="stretch",
+            disabled=len(st.session_state.chat_history) == 0,
+            key="reset_chat_btn",
+        ):
+            st.session_state.chat_history = []
+            st.session_state.clear_custom_input = True
+            st.rerun()
 
     submitted_query: Optional[str] = None
     submitted_from_custom = False
-    if custom_clicked and not memory_exhausted and (custom_q or "").strip():
-        submitted_query = (custom_q or "").strip()
-        submitted_from_custom = True
-    elif preset_clicked and not memory_exhausted and selected_label:
+    if preset_clicked and not memory_exhausted and selected_label:
         selected_q = next(opt[1] for opt in dropdown_options if opt[0] == selected_label)
         submitted_query = selected_q.strip()
+    elif custom_clicked and not memory_exhausted and (custom_q or "").strip():
+        submitted_query = (custom_q or "").strip()
+        submitted_from_custom = True
 
     if submitted_query:
         clean_query = submitted_query
@@ -688,6 +1027,7 @@ with tab_rag:
 
         with st.status("Analizando expedientes del SEIA...", expanded=True) as run_status:
             st.write("Validando guardrails, buscando evidencia y verificando la respuesta...")
+            # 1. Ejecutar Guardrails + Memoria + Recuperación + Retroalimentación + Verificación
             try:
                 rag_answer, steps = agent.query(clean_query, chat_history=rag_memory_messages)
                 if steps:
@@ -720,14 +1060,15 @@ with tab_rag:
             except Exception as exc:
                 rag_answer = f"Error ejecutando la consulta: {exc}"
 
+            # 2. Llamar al modelo base SIN RAG solo si pasó los guardrails
             if blocked:
                 norag_answer = (
-                    "Consulta bloqueada por guardrails de dominio SEIA. "
+                    "🛡️ Consulta bloqueada por Guardrails de dominio SEIA. "
                     "No se envió al modelo base para mantener el chat enfocado en expedientes mineros y evaluación ambiental de Chile."
                 )
                 norag_flag = "Guardrail activado: consulta fuera de ámbito o intento de manipulación."
             else:
-                st.write("Generando respuesta comparativa del modelo base sin acceso a documentos...")
+                st.write("Generando respuesta comparativa sin acceso a documentos...")
                 try:
                     norag_messages = [
                         {
@@ -766,308 +1107,400 @@ with tab_rag:
             st.session_state.clear_custom_input = True
         st.rerun()
 
-    # Nota sobria de alcance si el último turno refiere a Los Bronces
+    # ── Renderizado de paneles comparativos SIN RAG vs CON RAG ──
     if st.session_state.chat_history:
         if "los bronces" in (st.session_state.chat_history[-1].get("user_query") or "").lower():
             st.caption(
-                ":material/info: Alcance histórico: los fragmentos indexados de Los Bronces corresponden al expediente SEIA hasta enero de 2024 "
-                "(RCA N° 1036, 1.489 fragmentos) para auditar alertas previas a la contingencia de nov–dic 2026."
+                "📌 Alcance histórico: los fragmentos indexados de Los Bronces corresponden al expediente SEIA hasta enero de 2024 (RCA N° 1036, 1.489 fragmentos) para auditar alertas previas a la contingencia de nov–dic 2026."
+            )
+        col_norag, col_rag = st.columns(2)
+        norag_turns_html = ""
+        rag_turns_html = ""
+
+        for idx_turn, turn in enumerate(st.session_state.chat_history, start=1):
+            u_html = format_chat_html(turn["user_query"])
+            nr_html = format_chat_html(turn["norag_answer"])
+            rg_html = format_chat_html(turn["rag_answer"])
+            is_blocked = bool(turn.get("blocked", False))
+
+            flag_html = (
+                f'<div class="hallucination-flag">{html.escape(turn["norag_flag"])}</div>'
+                if turn.get("norag_flag")
+                else ""
+            )
+            nr_cls = "msg-guardrail" if is_blocked else "msg-norag"
+            norag_turns_html += (
+                '<div class="chat-turn">'
+                f'<div class="msg-user">#{idx_turn} · {u_html}</div>'
+                f'<div class="{nr_cls}">{nr_html}</div>'
+                f'{flag_html}'
+                '</div>'
             )
 
-    # ── Paneles comparativos nativos SIN RAG vs CON RAG ──
-    col_norag, col_rag = st.columns(2, gap="medium")
+            rewrite_html = ""
+            if (
+                not is_blocked
+                and turn.get("standalone_query")
+                and turn["standalone_query"].strip().lower() != turn["user_query"].strip().lower()
+            ):
+                rewrite_html = (
+                    f'<div class="memory-rewrite-pill">🧠 Memoria aplicada → {html.escape(turn["standalone_query"])}</div>'
+                )
 
-    with col_norag:
-        with st.container(border=True):
-            with st.container(horizontal=True, vertical_alignment="center", gap="small"):
-                st.badge("SIN RAG", icon=":material/warning:", color="red")
-                st.markdown("**Modelo sin acceso a expedientes**")
-            with st.container(height=440, border=False):
-                if not st.session_state.chat_history:
-                    st.caption(
-                        "Escribe tu pregunta o selecciona un caso de contingencia / ejemplo arriba para comparar en vivo."
+            sources_html = ""
+            if turn.get("sources"):
+                cards = []
+                for s in turn["sources"]:
+                    cards.append(
+                        '<div class="source-card">'
+                        '<div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">'
+                        '<div style="display:flex; align-items:center; gap:7px; min-width:0;">'
+                        '<span style="font-size:13px; flex-shrink:0;">📄</span>'
+                        '<div style="min-width:0;">'
+                        f'<p class="source-doc">{html.escape(str(s.get("doc", "Expediente")))}</p>'
+                        f'<p class="source-meta">{html.escape(str(s.get("seccion", "")))} · {html.escape(str(s.get("proyecto", "")))}</p>'
+                        '</div></div>'
+                        f'<span class="source-score">sim {html.escape(str(s.get("score", "")))}</span>'
+                        '</div></div>'
                     )
-                else:
-                    for idx_turn, turn in enumerate(st.session_state.chat_history, start=1):
-                        is_blocked = bool(turn.get("blocked", False))
-                        with st.chat_message("user", avatar=":material/person:"):
-                            st.caption(f"Consulta #{idx_turn}")
-                            st.markdown(turn["user_query"])
-                        with st.chat_message("assistant", avatar=":material/smart_toy:"):
-                            if is_blocked:
-                                st.warning(turn["norag_answer"], icon=":material/shield:")
-                            else:
-                                st.markdown(turn["norag_answer"])
-                            if turn.get("norag_flag"):
-                                st.caption(f":material/error_outline: {turn['norag_flag']}")
+                sources_html = (
+                    '<div class="sources-section">'
+                    f'<p class="sources-label">Fuentes de Documentos Clave ({len(cards)})</p>'
+                    f'<div class="source-cards">{"".join(cards)}</div>'
+                    '</div>'
+                )
 
-    with col_rag:
-        with st.container(border=True):
-            with st.container(horizontal=True, vertical_alignment="center", gap="small"):
-                st.badge("CON RAG", icon=":material/verified:", color="blue")
-                st.markdown("**Respuesta verificada con fuentes reales**")
-            with st.container(height=440, border=False):
-                if not st.session_state.chat_history:
-                    st.caption(
-                        "La respuesta fundamentada, verificada y con citas reales de los expedientes aparecerá aquí en vivo."
-                    )
-                else:
-                    total_turns = len(st.session_state.chat_history)
-                    for idx_turn, turn in enumerate(st.session_state.chat_history, start=1):
-                        is_blocked = bool(turn.get("blocked", False))
-                        with st.chat_message("user", avatar=":material/person:"):
-                            st.caption(f"Consulta #{idx_turn}")
-                            st.markdown(turn["user_query"])
-                            rewritten = str(turn.get("standalone_query") or "")
-                            if (
-                                not is_blocked
-                                and rewritten
-                                and rewritten.strip().lower() != turn["user_query"].strip().lower()
-                            ):
-                                st.caption(f":material/psychology: Memoria aplicada → {rewritten}")
-                        with st.chat_message("assistant", avatar=":material/fact_check:"):
-                            if is_blocked:
-                                st.warning(turn["rag_answer"], icon=":material/shield:")
-                            else:
-                                st.markdown(turn["rag_answer"])
-                            turn_sources = turn.get("sources") or []
-                            if turn_sources:
-                                with st.expander(
-                                    f"Fuentes de documentos clave ({len(turn_sources)})",
-                                    icon=":material/description:",
-                                    expanded=(idx_turn == total_turns),
-                                ):
-                                    for s in turn_sources:
-                                        doc_name = str(s.get("doc", "Expediente"))
-                                        seccion = str(s.get("seccion", ""))
-                                        proyecto = str(s.get("proyecto", ""))
-                                        score = str(s.get("score", "N/A"))
-                                        st.markdown(
-                                            f":material/article: **{doc_name}** :gray-badge[sim {score}]  \n"
-                                            f":small[{seccion} · {proyecto}]"
-                                        )
+            rg_cls = "msg-guardrail" if is_blocked else "msg-rag"
+            rag_turns_html += (
+                '<div class="chat-turn">'
+                f'<div class="msg-user">#{idx_turn} · {u_html}</div>'
+                f'{rewrite_html}'
+                f'<div class="{rg_cls}">{rg_html}</div>'
+                f'{sources_html}'
+                '</div>'
+            )
 
-    _render_pipeline_steps(
-        st.session_state.chat_history[-1] if st.session_state.chat_history else None,
-        memory_used,
-    )
+        with col_norag:
+            st.markdown(
+                '<div class="compare-panel">'
+                '<div class="panel-header" style="background:#fff9f9;">'
+                '<span class="panel-badge badge-norag">SIN RAG</span>'
+                '<span class="panel-header-label" style="color:#8B1A1A;">Modelo sin acceso a expedientes</span>'
+                '</div>'
+                f'<div class="panel-body">{norag_turns_html}</div>'
+                '</div>',
+                unsafe_allow_html=True,
+            )
+
+        with col_rag:
+            st.markdown(
+                '<div class="compare-panel">'
+                '<div class="panel-header" style="background:#F4F9FF;">'
+                '<span class="panel-badge badge-rag">CON RAG</span>'
+                '<span class="panel-header-label" style="color:#0C447C;">Respuesta verificada con fuentes reales</span>'
+                '</div>'
+                f'<div class="panel-body">{rag_turns_html}</div>'
+                '</div>',
+                unsafe_allow_html=True,
+            )
+
+        _render_pipeline_steps(st.session_state.chat_history[-1], memory_used)
+    else:
+        col_norag, col_rag = st.columns(2)
+        with col_norag:
+            st.markdown(
+                '<div class="compare-panel">'
+                '<div class="panel-header" style="background:#fff9f9;">'
+                '<span class="panel-badge badge-norag">SIN RAG</span>'
+                '<span class="panel-header-label" style="color:#8B1A1A;">Modelo sin acceso a expedientes</span>'
+                '</div>'
+                '<div class="panel-body" style="justify-content:center; align-items:center; color:#9ca3af; font-size:11.5px; text-align:center;">'
+                'Selecciona un caso de contingencia / ejemplo o escribe tu propia pregunta arriba para comparar en vivo'
+                '</div></div>',
+                unsafe_allow_html=True,
+            )
+        with col_rag:
+            st.markdown(
+                '<div class="compare-panel">'
+                '<div class="panel-header" style="background:#F4F9FF;">'
+                '<span class="panel-badge badge-rag">CON RAG</span>'
+                '<span class="panel-header-label" style="color:#0C447C;">Respuesta verificada con fuentes reales</span>'
+                '</div>'
+                '<div class="panel-body" style="justify-content:center; align-items:center; color:#9ca3af; font-size:11.5px; text-align:center;">'
+                'La respuesta fundamentada, verificada y con citas reales de los expedientes aparecerá aquí en vivo'
+                '</div></div>',
+                unsafe_allow_html=True,
+            )
+
+        _render_pipeline_steps(None, memory_used)
 
 
 # ==============================================================================
 # TAB 2: EVALUACIÓN DEL SISTEMA
 # ==============================================================================
 with tab_eval:
-    with st.container(border=True):
-        st.markdown("**:material/auto_awesome: Mejoras técnicas incorporadas en esta versión**")
-        st.markdown(
-            "- **Pre-filtrado por metadatos en expedientes:** acota la búsqueda al proyecto, región o estado exacto "
-            "(con protección para proyectos *Interregional* como Los Bronces Integrado) y fallback automático si hay menos de 3 resultados.\n"
-            "- **Citas con documento real y atribución de origen:** muestra el archivo fuente exacto "
-            "(ej. *Anexo Participación Ciudadana*, *Resolución Aplicación Medida Provisional*) distinguiendo observaciones ciudadanas (PAC), autoridad y titular.\n"
-            "- **Retroalimentación automática:** si el Reporte Consolidado no contiene detalle suficiente, se consulta complementariamente los expedientes antes de sintetizar.\n"
-            "- **Verificación contra evidencia (Zero-Leak):** audita cifras, fechas, nombres y atribuciones antes de responder y elimina jerga técnica interna.\n"
-            "- **Memoria de 5 preguntas y guardrails dinámicos:** utiliza el catálogo real de los 91 proyectos para filtrar consultas fuera de ámbito e intentos de manipulación."
-        )
+    st.markdown("""
+<div style="background:#ffffff; border:1px solid #e5e7eb; border-left:4px solid #2563eb; border-radius:12px; padding:12px 16px; margin-bottom:14px;">
+  <p style="font-size:11.5px; font-weight:700; color:#111827; margin:0 0 6px 0;">Mejoras técnicas incorporadas en esta versión</p>
+  <ul style="font-size:11px; color:#374151; line-height:1.65; margin:0; padding-left:18px;">
+    <li><b>Pre-filtrado por metadatos en expedientes:</b> acota la búsqueda al proyecto/región/estado exacto (con protección para proyectos <i>Interregional</i> como Los Bronces Integrado) y fallback automático si hay menos de 3 resultados.</li>
+    <li><b>Citas con documento real y atribución de origen:</b> muestra el archivo fuente exacto (ej. <i>Anexo Participación Ciudadana</i>, <i>Resolución Aplicación Medida Provisional</i>) distinguiendo observaciones ciudadanas (PAC), autoridad y titular.</li>
+    <li><b>Retroalimentación automática:</b> si el Reporte Consolidado no contiene detalle suficiente, se consulta complementariamente los expedientes antes de sintetizar.</li>
+    <li><b>Verificación contra evidencia (Zero-Leak):</b> audita cifras, fechas, nombres y atribuciones antes de responder y elimina jerga técnica interna.</li>
+    <li><b>Memoria de 5 preguntas y guardrails dinámicos:</b> utiliza el catálogo real de los 91 proyectos para filtrar consultas fuera de ámbito e intentos de manipulación.</li>
+  </ul>
+</div>
+""", unsafe_allow_html=True)
 
-    st.markdown("### :material/search: Evaluación de retrieval (ground truth)")
-    col_ret_metrics, col_ret_chart = st.columns([1, 1], gap="medium")
+    st.markdown('<p style="font-size:13px; font-weight:700; color:#1a1a1a; margin-bottom:2px;">🔍 Evaluación de Retrieval (Basado en Ground Truth)</p>', unsafe_allow_html=True)
+
+    col_ret_metrics, col_ret_chart = st.columns([1, 1])
     with col_ret_metrics:
-        with st.container(border=True, height="stretch"):
-            st.caption("Promedio sobre 150 preguntas de prueba (referencia base)")
-            r1, r2, r3 = st.columns(3, gap="small")
-            r1.metric("MRR", "0.81", help="Mean Reciprocal Rank", border=True, height="stretch")
-            r2.metric("nDCG", "0.78", help="Normalized Discounted Cumulative Gain", border=True, height="stretch")
-            r3.metric("Cobertura", "87%", help="Keywords relevantes en top-10", border=True, height="stretch")
-            st.caption(
-                ":material/info: Cada pregunta del set de evaluación incluye palabras clave indispensables; "
-                "se mide la posición del primer fragmento relevante (MRR) y el orden semántico (nDCG)."
-            )
+        st.markdown("""
+<div class="sidebar-card">
+  <p class="sidebar-label">Promedio sobre 150 preguntas de prueba (Referencia base)</p>
+  <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:8px;">
+    <div style="background:#fafafa; border:0.5px solid #e8e8e8; border-radius:10px; padding:10px; text-align:center;">
+      <p class="metric-value color-green">0.81</p>
+      <p style="font-size:9.5px; color:#888; margin:4px 0 0 0;">MRR</p>
+      <p style="font-size:8px; color:#bbb; margin:0;">Mean Reciprocal Rank</p>
+      <div class="score-bar-wrap"><div class="score-bar bar-green" style="width:81%"></div></div>
+    </div>
+    <div style="background:#fafafa; border:0.5px solid #e8e8e8; border-radius:10px; padding:10px; text-align:center;">
+      <p class="metric-value color-green">0.78</p>
+      <p style="font-size:9.5px; color:#888; margin:4px 0 0 0;">nDCG</p>
+      <p style="font-size:8px; color:#bbb; margin:0;">Disc. Cum. Gain</p>
+      <div class="score-bar-wrap"><div class="score-bar bar-green" style="width:78%"></div></div>
+    </div>
+    <div style="background:#fafafa; border:0.5px solid #e8e8e8; border-radius:10px; padding:10px; text-align:center;">
+      <p class="metric-value color-green">87%</p>
+      <p style="font-size:9.5px; color:#888; margin:4px 0 0 0;">Cov. Keywords</p>
+      <p style="font-size:8px; color:#bbb; margin:0;">Keywords en top-10</p>
+      <div class="score-bar-wrap"><div class="score-bar bar-green" style="width:87%"></div></div>
+    </div>
+  </div>
+  <div style="margin-top:10px; padding:8px 11px; background:#EAF3DE; border-radius:8px; border:0.5px solid #b3d68a;">
+    <p style="font-size:10.5px; color:#27500A; line-height:1.6; margin:0;">
+      <strong>Cómo funciona:</strong> Cada pregunta del test set incluye palabras clave indispensables. Evaluamos en qué posición aparece el primer fragmento relevante (MRR) y el ordenamiento semántico (nDCG).
+    </p>
+  </div>
+</div>
+""", unsafe_allow_html=True)
 
     with col_ret_chart:
-        with st.container(border=True, height="stretch"):
-            st.caption("MRR por categoría de pregunta")
-            ret_df = pd.DataFrame({
-                "Categoría": ["direct_fact", "conditional", "temporal", "comparative", "spanning"],
-                "MRR": [0.91, 0.85, 0.85, 0.82, 0.72],
-            })
-            st.bar_chart(
-                ret_df,
-                x="Categoría",
-                y="MRR",
-                horizontal=True,
-                color="#15803d",
-                height=220,
-            )
+        st.markdown("""
+<div class="sidebar-card" style="height:100%;">
+  <p class="sidebar-label">MRR por Categoría de Pregunta</p>
+  <div style="display:flex; flex-direction:column; gap:6px;">
+    <div style="display:flex; align-items:center; gap:8px;"><span style="font-size:10.5px; color:#555; width:78px; text-align:right;">direct_fact</span><div class="score-bar-wrap" style="flex:1; height:14px;"><div class="score-bar bar-green" style="width:91%;"></div></div><span style="font-size:10px; font-weight:700;">0.91</span></div>
+    <div style="display:flex; align-items:center; gap:8px;"><span style="font-size:10.5px; color:#555; width:78px; text-align:right;">conditional</span><div class="score-bar-wrap" style="flex:1; height:14px;"><div class="score-bar bar-green" style="width:85%;"></div></div><span style="font-size:10px; font-weight:700;">0.85</span></div>
+    <div style="display:flex; align-items:center; gap:8px;"><span style="font-size:10.5px; color:#555; width:78px; text-align:right;">temporal</span><div class="score-bar-wrap" style="flex:1; height:14px;"><div class="score-bar bar-green" style="width:85%;"></div></div><span style="font-size:10px; font-weight:700;">0.85</span></div>
+    <div style="display:flex; align-items:center; gap:8px;"><span style="font-size:10.5px; color:#555; width:78px; text-align:right;">comparative</span><div class="score-bar-wrap" style="flex:1; height:14px;"><div class="score-bar bar-green" style="width:82%;"></div></div><span style="font-size:10px; font-weight:700;">0.82</span></div>
+    <div style="display:flex; align-items:center; gap:8px;"><span style="font-size:10.5px; color:#27500A; width:78px; text-align:right; font-weight:600;">spanning ✅</span><div class="score-bar-wrap" style="flex:1; height:14px;"><div class="score-bar bar-green" style="width:72%;"></div></div><span style="font-size:10px; font-weight:700; color:#27500A;">0.72</span></div>
+  </div>
+</div>
+""", unsafe_allow_html=True)
 
-    st.markdown("### :material/gavel: Evaluación de respuesta — LLM as judge (escala 1 a 5)")
-    col_judge_metrics, col_judge_chart = st.columns([1, 1], gap="medium")
+    st.markdown('<p style="font-size:13px; font-weight:700; color:#1a1a1a; margin-top:12px; margin-bottom:2px;">🧑‍⚖️ Evaluación de Respuesta — LLM as Judge (Escala 1 a 5)</p>', unsafe_allow_html=True)
+
+    col_judge_metrics, col_judge_chart = st.columns([1, 1])
     with col_judge_metrics:
-        with st.container(border=True, height="stretch"):
-            st.caption("Evaluación gpt-4o-mini estructurada (referencia base)")
-            j1, j2, j3 = st.columns(3, gap="small")
-            j1.metric("Accuracy", "4.3 / 5", help="Exactitud factual", border=True, height="stretch")
-            j2.metric("Completeness", "4.0 / 5", help="Cobertura de aspectos relevantes", border=True, height="stretch")
-            j3.metric("Relevance", "4.4 / 5", help="Pertinencia frente a la pregunta", border=True, height="stretch")
-            st.caption(
-                ":material/info: Un juez LLM evalúa de 1 a 5 la respuesta generada frente a una respuesta de referencia; "
-                "cualquier error factual penaliza la exactitud (Accuracy = 1)."
-            )
+        st.markdown("""
+<div class="sidebar-card">
+  <p class="sidebar-label">Evaluación gpt-4o-mini estructurada (Referencia base)</p>
+  <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:8px;">
+    <div style="background:#fafafa; border:0.5px solid #e8e8e8; border-radius:10px; padding:10px; text-align:center;">
+      <p class="metric-value color-blue">4.3</p>
+      <p style="font-size:9.5px; color:#888; margin:4px 0 0 0;">Accuracy</p>
+      <p style="font-size:8px; color:#bbb; margin:0;">¿Es factualmente correcto?</p>
+      <div class="score-bar-wrap"><div class="score-bar bar-blue" style="width:86%"></div></div>
+    </div>
+    <div style="background:#fafafa; border:0.5px solid #e8e8e8; border-radius:10px; padding:10px; text-align:center;">
+      <p class="metric-value color-blue">4.0</p>
+      <p style="font-size:9.5px; color:#888; margin:4px 0 0 0;">Completeness</p>
+      <p style="font-size:8px; color:#bbb; margin:0;">¿Cubre todo lo relevante?</p>
+      <div class="score-bar-wrap"><div class="score-bar bar-blue" style="width:80%"></div></div>
+    </div>
+    <div style="background:#fafafa; border:0.5px solid #e8e8e8; border-radius:10px; padding:10px; text-align:center;">
+      <p class="metric-value color-blue">4.4</p>
+      <p style="font-size:9.5px; color:#888; margin:4px 0 0 0;">Relevance</p>
+      <p style="font-size:8px; color:#bbb; margin:0;">¿Responde lo preguntado?</p>
+      <div class="score-bar-wrap"><div class="score-bar bar-blue" style="width:88%"></div></div>
+    </div>
+  </div>
+  <div style="margin-top:10px; padding:8px 11px; background:#F3F0FA; border-radius:8px; border:0.5px solid #c8b8ef;">
+    <p style="font-size:10.5px; color:#4A2D8B; line-height:1.6; margin:0;">
+      <strong>Cómo funciona:</strong> Un juez LLM evalúa de 1 a 5 la respuesta generada versus una de referencia. Cualquier error factual penaliza la exactitud (Accuracy = 1).
+    </p>
+  </div>
+</div>
+""", unsafe_allow_html=True)
 
     with col_judge_chart:
-        with st.container(border=True, height="stretch"):
-            st.caption("Accuracy por categoría (juez LLM)")
-            judge_df = pd.DataFrame({
-                "Categoría": ["direct_fact", "conditional", "temporal", "comparative", "spanning"],
-                "Accuracy": [4.4, 4.2, 4.1, 4.0, 4.0],
-            })
-            st.bar_chart(
-                judge_df,
-                x="Categoría",
-                y="Accuracy",
-                horizontal=True,
-                color="#2563eb",
-                height=220,
-            )
+        st.markdown("""
+<div class="sidebar-card" style="height:100%;">
+  <p class="sidebar-label">Accuracy por Categoría (Juez LLM)</p>
+  <div style="display:flex; flex-direction:column; gap:6px;">
+    <div style="display:flex; align-items:center; gap:8px;"><span style="font-size:10.5px; color:#555; width:78px; text-align:right;">direct_fact</span><div class="score-bar-wrap" style="flex:1; height:14px;"><div class="score-bar bar-blue" style="width:88%;"></div></div><span style="font-size:10px; font-weight:700;">4.4 / 5</span></div>
+    <div style="display:flex; align-items:center; gap:8px;"><span style="font-size:10.5px; color:#555; width:78px; text-align:right;">conditional</span><div class="score-bar-wrap" style="flex:1; height:14px;"><div class="score-bar bar-blue" style="width:84%;"></div></div><span style="font-size:10px; font-weight:700;">4.2 / 5</span></div>
+    <div style="display:flex; align-items:center; gap:8px;"><span style="font-size:10.5px; color:#555; width:78px; text-align:right;">temporal</span><div class="score-bar-wrap" style="flex:1; height:14px;"><div class="score-bar bar-blue" style="width:82%;"></div></div><span style="font-size:10px; font-weight:700;">4.1 / 5</span></div>
+    <div style="display:flex; align-items:center; gap:8px;"><span style="font-size:10.5px; color:#555; width:78px; text-align:right;">comparative</span><div class="score-bar-wrap" style="flex:1; height:14px;"><div class="score-bar bar-blue" style="width:80%;"></div></div><span style="font-size:10px; font-weight:700;">4.0 / 5</span></div>
+    <div style="display:flex; align-items:center; gap:8px;"><span style="font-size:10.5px; color:#4A2D8B; width:78px; text-align:right; font-weight:600;">spanning ✅</span><div class="score-bar-wrap" style="flex:1; height:14px;"><div class="score-bar bar-blue" style="width:80%;"></div></div><span style="font-size:10px; font-weight:700; color:#4A2D8B;">4.0 / 5</span></div>
+  </div>
+</div>
+""", unsafe_allow_html=True)
 
-    st.markdown("#### Preguntas evaluadas")
-    eval_df = pd.DataFrame([
-        {
-            "Pregunta": t["q"],
-            "Categoría": t["cat"],
-            "MRR": t["mrr"],
-            "nDCG": t["ndcg"],
-            "Accuracy": t["acc"],
-            "Completeness": t["com"],
-            "Relevance": t["rel"],
-        }
-        for t in eval_tests
-    ])
-    st.dataframe(
-        eval_df,
-        width="stretch",
-        hide_index=True,
-        column_config={
-            "Pregunta": st.column_config.TextColumn("Pregunta", width="large"),
-            "Categoría": st.column_config.TextColumn("Categoría", width="small"),
-            "MRR": st.column_config.ProgressColumn("MRR", min_value=0.0, max_value=1.0, format="%.2f"),
-            "nDCG": st.column_config.ProgressColumn("nDCG", min_value=0.0, max_value=1.0, format="%.2f"),
-            "Accuracy": st.column_config.NumberColumn("Accuracy", format="%.1f / 5"),
-            "Completeness": st.column_config.NumberColumn("Completeness", format="%.1f / 5"),
-            "Relevance": st.column_config.NumberColumn("Relevance", format="%.1f / 5"),
-        },
+    st.markdown('<p style="font-size:11px; color:#999; font-weight:600; text-transform:uppercase; letter-spacing:0.07em; margin-top:14px; margin-bottom:5px;">Preguntas evaluadas</p>', unsafe_allow_html=True)
+
+    table_rows = ""
+    for t in eval_tests:
+        cat_class = f"cat-{t['cat']}"
+        mrr_class = "score-hi" if t["mrr"] >= 0.8 else ("score-mid" if t["mrr"] >= 0.6 else "score-lo")
+        ndcg_class = "score-hi" if t["ndcg"] >= 0.8 else ("score-mid" if t["ndcg"] >= 0.6 else "score-lo")
+        acc_class = "score-hi" if t["acc"] >= 4.0 else ("score-mid" if t["acc"] >= 3.0 else "score-lo")
+        com_class = "score-hi" if t["com"] >= 4.0 else ("score-mid" if t["com"] >= 3.0 else "score-lo")
+        rel_class = "score-hi" if t["rel"] >= 4.0 else ("score-mid" if t["rel"] >= 3.0 else "score-lo")
+        table_rows += (
+            f"<tr>"
+            f'<td style="font-weight:500; font-size:11px; color:#1a1a1a;">{html.escape(t["q"])}</td>'
+            f'<td><span class="mockup-pill-cat {cat_class}">{html.escape(t["cat"])}</span></td>'
+            f'<td style="text-align:center;"><span class="mockup-score-pill {mrr_class}">{t["mrr"]:.2f}</span></td>'
+            f'<td style="text-align:center;"><span class="mockup-score-pill {ndcg_class}">{t["ndcg"]:.2f}</span></td>'
+            f'<td style="text-align:center;"><span class="mockup-score-pill {acc_class}">{t["acc"]:.1f}</span></td>'
+            f'<td style="text-align:center;"><span class="mockup-score-pill {com_class}">{t["com"]:.1f}</span></td>'
+            f'<td style="text-align:center;"><span class="mockup-score-pill {rel_class}">{t["rel"]:.1f}</span></td>'
+            f"</tr>"
+        )
+
+    st.markdown(
+        '<table class="mockup-table"><thead><tr>'
+        '<th>Pregunta</th><th>Categoría</th>'
+        '<th style="text-align:center;">MRR</th><th style="text-align:center;">nDCG</th>'
+        '<th style="text-align:center;">Accuracy</th><th style="text-align:center;">Complet.</th>'
+        '<th style="text-align:center;">Relevance</th>'
+        f'</tr></thead><tbody>{table_rows}</tbody></table>',
+        unsafe_allow_html=True,
     )
+    st.markdown("<br>", unsafe_allow_html=True)
 
     selected_eval_q = st.selectbox(
-        label="Selecciona una pregunta para revisar el reporte detallado del juez LLM",
+        label="Selecciona una pregunta de la tabla anterior para ver el reporte detallado del Juez LLM:",
         options=[t["q"] for t in eval_tests],
-        key="eval_detail_selector",
     )
     eval_item = next(t for t in eval_tests if t["q"] == selected_eval_q)
 
-    col_det_ret, col_det_judge = st.columns(2, gap="medium")
+    col_det_ret, col_det_judge = st.columns(2)
     with col_det_ret:
-        with st.container(border=True, height="stretch"):
-            st.caption("Métricas de recuperación (retrieval)")
-            dr1, dr2, dr3 = st.columns(3, gap="small")
-            dr1.metric("MRR", f"{eval_item['mrr']:.2f}", border=True, height="stretch")
-            dr2.metric("nDCG", f"{eval_item['ndcg']:.2f}", border=True, height="stretch")
-            dr3.metric("Coverage", eval_item["cov"], border=True, height="stretch")
+        st.markdown(
+            '<div class="sidebar-card"><p class="sidebar-label">Métricas de Recuperación (Retrieval)</p>'
+            '<div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:6px;">'
+            f'<div style="background:#fafafa; border:0.5px solid #e8e8e8; border-radius:8px; padding:8px; text-align:center;"><p class="color-green" style="font-size:18px; font-weight:700; margin:0;">{eval_item["mrr"]:.2f}</p><p style="font-size:9.5px; color:#888; margin:2px 0 0 0;">MRR</p></div>'
+            f'<div style="background:#fafafa; border:0.5px solid #e8e8e8; border-radius:8px; padding:8px; text-align:center;"><p class="color-green" style="font-size:18px; font-weight:700; margin:0;">{eval_item["ndcg"]:.2f}</p><p style="font-size:9.5px; color:#888; margin:2px 0 0 0;">nDCG</p></div>'
+            f'<div style="background:#fafafa; border:0.5px solid #e8e8e8; border-radius:8px; padding:8px; text-align:center;"><p class="color-green" style="font-size:18px; font-weight:700; margin:0;">{html.escape(eval_item["cov"])}</p><p style="font-size:9.5px; color:#888; margin:2px 0 0 0;">Coverage</p></div>'
+            '</div></div>',
+            unsafe_allow_html=True,
+        )
     with col_det_judge:
-        with st.container(border=True, height="stretch"):
-            st.caption("Calidad de respuesta (juez LLM)")
-            dj1, dj2, dj3 = st.columns(3, gap="small")
-            dj1.metric("Accuracy", f"{eval_item['acc']:.1f}/5", border=True, height="stretch")
-            dj2.metric("Completeness", f"{eval_item['com']:.1f}/5", border=True, height="stretch")
-            dj3.metric("Relevance", f"{eval_item['rel']:.1f}/5", border=True, height="stretch")
+        st.markdown(
+            '<div class="sidebar-card"><p class="sidebar-label">Calidad de Respuesta (LLM Judge)</p>'
+            '<div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:6px;">'
+            f'<div style="background:#fafafa; border:0.5px solid #e8e8e8; border-radius:8px; padding:8px; text-align:center;"><p class="color-blue" style="font-size:18px; font-weight:700; margin:0;">{eval_item["acc"]:.1f}/5</p><p style="font-size:9.5px; color:#888; margin:2px 0 0 0;">Accuracy</p></div>'
+            f'<div style="background:#fafafa; border:0.5px solid #e8e8e8; border-radius:8px; padding:8px; text-align:center;"><p class="color-blue" style="font-size:18px; font-weight:700; margin:0;">{eval_item["com"]:.1f}/5</p><p style="font-size:9.5px; color:#888; margin:2px 0 0 0;">Completeness</p></div>'
+            f'<div style="background:#fafafa; border:0.5px solid #e8e8e8; border-radius:8px; padding:8px; text-align:center;"><p class="color-blue" style="font-size:18px; font-weight:700; margin:0;">{eval_item["rel"]:.1f}/5</p><p style="font-size:9.5px; color:#888; margin:2px 0 0 0;">Relevance</p></div>'
+            '</div></div>',
+            unsafe_allow_html=True,
+        )
 
-    col_text_gen, col_text_ref = st.columns(2, gap="medium")
+    col_text_gen, col_text_ref = st.columns(2)
     with col_text_gen:
-        with st.container(border=True, height="stretch"):
-            st.markdown("**:material/smart_toy: Respuesta generada (RAG)**")
-            st.markdown(eval_item["generated"])
+        st.markdown(
+            '<div class="compare-panel" style="margin-top:5px;">'
+            '<div class="panel-header" style="background:#fafafa;"><span class="panel-header-label">Respuesta Generada (RAG)</span></div>'
+            f'<div style="padding:11px 13px; font-size:11.5px; color:#333; line-height:1.6;">{html.escape(eval_item["generated"])}</div>'
+            '</div>',
+            unsafe_allow_html=True,
+        )
     with col_text_ref:
-        with st.container(border=True, height="stretch"):
-            st.markdown("**:material/menu_book: Respuesta de referencia (ground truth)**")
-            st.markdown(eval_item["reference"])
+        st.markdown(
+            '<div class="compare-panel" style="margin-top:5px;">'
+            '<div class="panel-header" style="background:#fafafa;"><span class="panel-header-label">Respuesta de Referencia (Ground Truth)</span></div>'
+            f'<div style="padding:11px 13px; font-size:11.5px; color:#333; line-height:1.6;">{html.escape(eval_item["reference"])}</div>'
+            '</div>',
+            unsafe_allow_html=True,
+        )
 
-    st.info(f"**Feedback del juez LLM:** {eval_item['feedback']}", icon=":material/gavel:")
-
-
-# ── Sección explicativa inferior: contexto, alcance y glosario ───────────────
-
-with st.container(border=True):
-    st.markdown("#### :material/menu_book: Contexto del proyecto, alcance de los datos y glosario ambiental")
     st.markdown(
-        "**¿Qué problema resuelve?** Los expedientes ambientales en Chile reúnen miles de páginas técnicas difíciles de revisar manualmente. "
-        "Este sistema combina dos fuentes complementarias: **búsqueda semántica pre-filtrada** sobre fragmentos reales de cada expediente "
-        "(para preguntas específicas de un proyecto o riesgo técnico) y un **resumen agregado del portafolio completo** "
-        "(para conteos, rankings y porcentajes sobre los 91 proyectos). Antes de responder, un verificador contrasta cifras, nombres y atribuciones frente a la evidencia recuperada."
+        '<div style="background:#F3F0FA; border:0.5px solid #c8b8ef; border-radius:10px; padding:11px 13px; margin-top:5px; margin-bottom:15px;">'
+        '<p style="font-size:10px; font-weight:600; color:#4A2D8B; text-transform:uppercase; letter-spacing:0.06em; margin:0 0 6px 0;">🧑‍⚖️ Feedback del Juez LLM</p>'
+        f'<p style="font-size:11.5px; color:#3a2a5a; line-height:1.6; margin:0;">{html.escape(eval_item["feedback"])}</p>'
+        '</div>',
+        unsafe_allow_html=True,
     )
 
-    sc1, sc2 = st.columns(2, gap="small")
-    with sc1:
-        with st.container(border=True, height="stretch"):
-            st.markdown("**:material/calendar_month: Cobertura temporal y portafolio**")
-            st.markdown(
-                "Portafolio curado de **91 megaproyectos mineros** (inversiones mayores a **USD 100 millones**) "
-                "evaluados en Chile entre **1997 y enero de 2024**, con **149.341 fragmentos** de expedientes oficiales indexados."
-            )
-    with sc2:
-        with st.container(border=True, height="stretch"):
-            st.markdown("**:material/explore: Límite de alcance y uso en contingencias**")
-            st.markdown(
-                "No incluye operaciones anteriores a 1997 ni fiscalizaciones posteriores a enero de 2024. "
-                "Ante contingencias recientes (como Los Bronces, nov–dic 2026), permite auditar "
-                "**alertas previas, riesgos advertidos y compromisos históricos** ya registrados en el expediente."
-            )
+# ── Sección explicativa inferior: contexto, alcance y glosario ───────────────
+st.markdown("""
+<div class="context-guide-panel">
+  <p class="context-guide-title">📚 Contexto del Proyecto, Alcance de los Datos y Glosario Ambiental</p>
+  <p class="context-guide-text">
+    <b>¿Qué problema resuelve?</b> Los expedientes ambientales en Chile reúnen miles de páginas técnicas difíciles de revisar manualmente.
+    Este sistema combina dos fuentes complementarias: <b>búsqueda semántica pre-filtrada</b> sobre fragmentos reales de cada expediente (para preguntas específicas de un proyecto o riesgo técnico) y un <b>resumen agregado del portafolio completo</b> (para conteos, rankings y porcentajes sobre los 91 proyectos). Antes de responder, un verificador contrasta cifras, nombres y atribuciones frente a la evidencia recuperada.
+  </p>
+  <div class="scope-grid">
+    <div class="scope-box">
+      <b>📅 Cobertura temporal y portafolio</b><br>
+      Portafolio curado de <b>91 megaproyectos mineros</b> (inversiones mayores a <b>USD 100 millones</b>) evaluados en Chile entre <b>1997 y enero de 2024</b>, con <b>149.341 fragmentos</b> de expedientes oficiales indexados.
+    </div>
+    <div class="scope-box">
+      <b>🧭 Límite de alcance y uso en contingencias</b><br>
+      No incluye operaciones anteriores a 1997 ni fiscalizaciones posteriores a enero de 2024. Ante contingencias recientes (como Los Bronces, nov–dic 2026), permite auditar <b>alertas previas, riesgos advertidos y compromisos históricos</b> ya registrados en el expediente.
+    </div>
+  </div>
+  <p class="glossary-label">Glosario Regulatorio Ambiental</p>
+  <div class="glossary-grid">
+    <div class="glossary-card">
+      <p class="glossary-term">SEIA</p>
+      <p class="glossary-full">Sistema de Evaluación de Impacto Ambiental</p>
+      <p class="glossary-desc">Proceso oficial del Estado de Chile mediante el cual se evalúan los impactos ambientales de grandes proyectos antes de autorizar su ejecución.</p>
+    </div>
+    <div class="glossary-card">
+      <p class="glossary-term">RCA</p>
+      <p class="glossary-full">Resolución de Calificación Ambiental</p>
+      <p class="glossary-desc">Permiso ambiental final (aprobatorio o de rechazo) que fija condiciones obligatorias, medidas de mitigación, monitoreos y compromisos exigibles al titular.</p>
+    </div>
+    <div class="glossary-card">
+      <p class="glossary-term">ICE</p>
+      <p class="glossary-full">Informe Consolidado de Evaluación</p>
+      <p class="glossary-desc">Informe técnico final del Servicio de Evaluación Ambiental (SEA) que sintetiza las evaluaciones de los organismos públicos y sustenta la recomendación de calificación.</p>
+    </div>
+    <div class="glossary-card">
+      <p class="glossary-term">ICSARA</p>
+      <p class="glossary-full">Solicitud de Aclaraciones, Rectificaciones y/o Ampliaciones</p>
+      <p class="glossary-desc">Documento donde las autoridades sectoriales (DGA, SMA, Sernageomin, Seremis, etc.) formulan observaciones técnicas y exigen correcciones al proyecto.</p>
+    </div>
+  </div>
+</div>
+""", unsafe_allow_html=True)
 
-    st.caption("GLOSARIO REGULATORIO AMBIENTAL")
-    gl1, gl2, gl3, gl4 = st.columns(4, gap="small")
-    glossary_items = [
-        (
-            gl1,
-            "SEIA",
-            "Sistema de Evaluación de Impacto Ambiental",
-            "Proceso oficial del Estado de Chile mediante el cual se evalúan los impactos ambientales de grandes proyectos antes de autorizar su ejecución.",
-        ),
-        (
-            gl2,
-            "RCA",
-            "Resolución de Calificación Ambiental",
-            "Permiso ambiental final (aprobatorio o de rechazo) que fija condiciones obligatorias, medidas de mitigación, monitoreos y compromisos exigibles al titular.",
-        ),
-        (
-            gl3,
-            "ICE",
-            "Informe Consolidado de Evaluación",
-            "Informe técnico final del Servicio de Evaluación Ambiental (SEA) que sintetiza las evaluaciones de los organismos públicos y sustenta la recomendación de calificación.",
-        ),
-        (
-            gl4,
-            "ICSARA",
-            "Solicitud de Aclaraciones, Rectificaciones y/o Ampliaciones",
-            "Documento donde las autoridades sectoriales (DGA, SMA, Sernageomin, Seremis, etc.) formulan observaciones técnicas y exigen correcciones al proyecto.",
-        ),
-    ]
-    for col, term, full_name, desc in glossary_items:
-        with col.container(border=True, height="stretch"):
-            st.badge(term, color="blue")
-            st.markdown(f"**{full_name}**")
-            st.caption(desc)
-
-
-# ── Footer nativo ────────────────────────────────────────────────────────────
-
-with st.container(border=True):
-    with st.container(
-        horizontal=True,
-        horizontal_alignment="distribute",
-        vertical_alignment="center",
-        gap="small",
-    ):
-        st.caption("STACK DEL PROYECTO RAG")
-        st.markdown(
-            ":green-badge[SEA API] :blue-badge[OpenAI] :blue-badge[LanceDB] "
-            ":gray-badge[GPT-4o mini / 4o] :red-badge[Streamlit] :orange-badge[Hugging Face] :gray-badge[GitHub]",
-            width="content",
-        )
+# ── Footer limpio de V1 ──────────────────────────────────────────────────────
+st.markdown("""
+<div class="app-footer">
+  <span class="footer-left">Stack del Proyecto RAG</span>
+  <div class="api-badges">
+    <span class="api-badge"><span class="api-badge-dot" style="background:#5a9e2f"></span><b>SEA API</b>&nbsp;<span style="opacity:.55;">Datos</span></span>
+    <span class="footer-sep">|</span>
+    <span class="api-badge"><span class="api-badge-dot" style="background:#10a37f"></span><b>OpenAI</b>&nbsp;<span style="opacity:.55;">Embeddings</span></span>
+    <span class="footer-sep">|</span>
+    <span class="api-badge"><span class="api-badge-dot" style="background:#378ADD"></span><b>LanceDB</b>&nbsp;<span style="opacity:.55;">Retrieval</span></span>
+    <span class="footer-sep">|</span>
+    <span class="api-badge"><span class="api-badge-dot" style="background:#555"></span><b>GPT-4o mini / 4o</b>&nbsp;<span style="opacity:.55;">Generación</span></span>
+    <span class="footer-sep">|</span>
+    <span class="api-badge"><span class="api-badge-dot" style="background:#FF4B4B"></span><b>Streamlit</b>&nbsp;<span style="opacity:.55;">Frontend</span></span>
+    <span class="footer-sep">|</span>
+    <span class="api-badge"><span class="api-badge-dot" style="background:#FFD21E"></span><b>Hugging Face</b>&nbsp;<span style="opacity:.55;">Dataset</span></span>
+    <span class="footer-sep">|</span>
+    <span class="api-badge"><span class="api-badge-dot" style="background:#1a1a1a"></span><b>GitHub</b>&nbsp;<span style="opacity:.55;">Repositorio</span></span>
+    <span class="footer-sep">|</span>
+    <span class="api-badge"><span class="api-badge-dot" style="background:#FF4B4B"></span><b>Streamlit Cloud</b>&nbsp;<span style="opacity:.55;">Deploy</span></span>
+  </div>
+</div>
+""", unsafe_allow_html=True)
