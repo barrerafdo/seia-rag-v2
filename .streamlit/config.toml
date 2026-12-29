@@ -1,6 +1,27 @@
 [theme]
+base = "light"
 primaryColor = "#2563eb"
-backgroundColor = "#f7f7f9"
-secondaryBackgroundColor = "#ffffff"
-textColor = "#1f2937"
-font = "sans serif"
+backgroundColor = "#ffffff"
+secondaryBackgroundColor = "#f8fafc"
+textColor = "#111827"
+borderColor = "#e2e8f0"
+showWidgetBorder = true
+linkColor = "#2563eb"
+linkUnderline = false
+baseRadius = "0.625rem"
+buttonRadius = "0.5rem"
+font = "'Plus Jakarta Sans':https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
+headingFont = "'Plus Jakarta Sans':https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@600;700;800&display=swap"
+codeFont = "'JetBrains Mono':https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&display=swap"
+baseFontSize = 15
+headingFontSizes = ["1.75rem", "1.35rem", "1.1rem", "0.95rem", "0.875rem", "0.8rem"]
+headingFontWeights = [700, 700, 600, 600, 600, 600]
+blueColor = "#2563eb"
+greenColor = "#15803d"
+redColor = "#dc2626"
+orangeColor = "#d97706"
+violetColor = "#6d28d9"
+grayColor = "#475569"
+dataframeBorderColor = "#e2e8f0"
+dataframeHeaderBackgroundColor = "#f1f5f9"
+chartCategoricalColors = ["#2563eb", "#15803d", "#6d28d9", "#d97706", "#dc2626", "#0891b2", "#475569"]
