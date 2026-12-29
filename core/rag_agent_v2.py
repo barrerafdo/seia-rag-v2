@@ -1,4 +1,7 @@
-import json
+"""Motor RAG con memoria, guardrails dinámicos, pre-filtrado, retroalimentación y verificación."""
+
+from __future__ import annotations
+
 import re
 import time
 import unicodedata
@@ -7,18 +10,16 @@ from pathlib import Path
 from typing import Any, Dict, List, Literal, Optional, Tuple
 
 import lancedb
+import pyarrow.compute as pc
 from dotenv import load_dotenv
 from openai import OpenAI
 from pydantic import BaseModel
-
-from .bi_engine import BIEngine
 
 env_path = Path(__file__).resolve().parent.parent / ".env"
 load_dotenv(dotenv_path=env_path, override=False)
 
 DEFAULT_DATA_DIR = Path(__file__).resolve().parent.parent / "data"
 DEFAULT_DB_DIR = DEFAULT_DATA_DIR / "lancedb_data"
-DEFAULT_JSON_PATH = DEFAULT_DATA_DIR / "business_intelligence_global.json"
 DEFAULT_GOLDEN_DOC_PATH = DEFAULT_DATA_DIR / "Documento_Dorado_SEIA.md"
 TABLE_NAME = "seia_chunks"
 MAX_HISTORY_TURNS = 5
@@ -41,6 +42,26 @@ INTERNAL_JARGON_PATTERNS = [
     (re.compile(r"\bbase\s+de\s+datos\s+vectorial\b", re.IGNORECASE), "base de expedientes ambientales"),
 ]
 
+GLOBAL_GAP_PHRASES = (
+    "no se especifica",
+    "no especifica",
+    "no se menciona",
+    "no menciona",
+    "no contiene informacion",
+    "no contiene datos",
+    "no hay informacion suficiente",
+    "no hay datos suficientes",
+    "no figura",
+    "no dispone de",
+    "no se detalla",
+    "no detalla",
+    "no incluye informacion",
+    "no cuenta con informacion",
+    "no se encuentra informacion",
+    "no se reporta",
+    "no reporta",
+)
+
 
 def _strip_accents(text: str) -> str:
     normalized = unicodedata.normalize("NFKD", str(text))
@@ -54,6 +75,12 @@ def _strip_internal_jargon(text: str) -> str:
     return cleaned
 
 
+def _needs_expediente_feedback(answer: str) -> bool:
+    """Detecta si el Reporte Consolidado no tuvo detalle suficiente y requiere respaldo en expedientes."""
+    norm = _strip_accents(answer)
+    return any(phrase in norm for phrase in GLOBAL_GAP_PHRASES)
+
+
 # ── Esquemas Pydantic ────────────────────────────────────────────────────
 
 class GuardrailDecision(BaseModel):
@@ -64,7 +91,7 @@ class GuardrailDecision(BaseModel):
 
 class SubQueryV2(BaseModel):
     query: str
-    category: Literal["bi_determinista", "especifico", "global", "fuera_de_tema"]
+    category: Literal["especifico", "global", "fuera_de_tema"]
 
 
 class DecomposedQueriesV2(BaseModel):
@@ -82,138 +109,74 @@ class RerankedIndices(BaseModel):
     selected_indices: List[int]
 
 
-# ── Definición de Tools OpenAI para BIEngine ─────────────────────────────
+class VerificationResult(BaseModel):
+    status: Literal["verificado", "corregido"]
+    summary: str
+    verified_answer: str
 
-BI_TOOLS = [
-    {
-        "type": "function",
-        "function": {
-            "name": "get_portfolio_summary",
-            "description": "Obtiene los KPIs globales exactos del portafolio completo de 91 proyectos (total, inversión total/promedio, vida útil, distribución por estado, tipo, región, consulta indígena y top 5 por inversión).",
-            "parameters": {"type": "object", "properties": {}, "required": []},
-        },
-    },
-    {
-        "type": "function",
-        "function": {
-            "name": "query_projects",
-            "description": "Filtra, ordena y lista proyectos del portafolio por región, mineral, estado de aprobación, tipo de proyecto, consulta indígena, palabra clave en obras o inversión mínima.",
-            "parameters": {
-                "type": "object",
-                "properties": {
-                    "region": {"type": "string", "description": "Nombre o parte del nombre de la región (ej: 'Atacama', 'Antofagasta')."},
-                    "mineral": {"type": "string", "description": "Mineral principal (ej: 'Cobre', 'Litio', 'Oro', 'Hierro')."},
-                    "estado": {"type": "string", "description": "Estado de aprobación ('Aprobado', 'Rechazado', 'No especificado')."},
-                    "tipo_proyecto": {"type": "string", "description": "Tipo ('Nuevo', 'Modificación', 'Continuidad Operacional', 'Ampliación')."},
-                    "consulta_indigena": {"type": "boolean", "description": "True si requiere consulta indígena, False si no."},
-                    "obra_keyword": {"type": "string", "description": "Palabra clave en obras principales (ej: 'desaladora', 'relaves', 'subterránea')."},
-                    "min_inversion": {"type": "number", "description": "Inversión mínima en MM USD."},
-                    "sort_by": {"type": "string", "description": "Campo de ordenamiento: 'inversion_mm_usd', 'vida_util_anos', 'tasa_procesamiento_tpd', 'proyecto'."},
-                    "ascending": {"type": "boolean", "description": "True para orden ascendente, False para descendente."},
-                    "limit": {"type": "integer", "description": "Máximo de proyectos a retornar (por defecto 20)."},
-                },
-                "required": [],
-            },
-        },
-    },
-    {
-        "type": "function",
-        "function": {
-            "name": "aggregate_by",
-            "description": "Agrupa y calcula métricas agregadas (sumas, conteos, promedios, participación porcentual y Pareto) por una dimensión del portafolio.",
-            "parameters": {
-                "type": "object",
-                "properties": {
-                    "group_by": {
-                        "type": "string",
-                        "enum": ["region", "estado_aprobacion", "tipo_proyecto", "titular_empresa", "mineral", "obra", "foco_ambiental"],
-                        "description": "Dimensión por la cual agrupar.",
-                    },
-                    "metric": {
-                        "type": "string",
-                        "enum": ["inversion_mm_usd", "count", "vida_util_anos", "tasa_procesamiento_tpd"],
-                        "description": "Métrica principal para ordenar y graficar.",
-                    },
-                    "top_n": {"type": "integer", "description": "Cantidad de grupos top a retornar (por defecto 15)."},
-                },
-                "required": ["group_by"],
-            },
-        },
-    },
-    {
-        "type": "function",
-        "function": {
-            "name": "compare_projects",
-            "description": "Compara dos o más proyectos específicos lado a lado en inversión, vida útil, tasa de procesamiento, región, titular, estado, minerales y consulta indígena.",
-            "parameters": {
-                "type": "object",
-                "properties": {
-                    "project_names": {
-                        "type": "array",
-                        "items": {"type": "string"},
-                        "description": "Lista de nombres de proyectos a comparar.",
-                    }
-                },
-                "required": ["project_names"],
-            },
-        },
-    },
-    {
-        "type": "function",
-        "function": {
-            "name": "get_project_names",
-            "description": "Retorna la lista completa y ordenada de los 91 nombres de proyectos del portafolio.",
-            "parameters": {"type": "object", "properties": {}, "required": []},
-        },
-    },
-    {
-        "type": "function",
-        "function": {
-            "name": "get_company_names",
-            "description": "Retorna la lista completa y ordenada de titulares/empresas únicas del portafolio.",
-            "parameters": {"type": "object", "properties": {}, "required": []},
-        },
-    },
-]
 
+# ── Agente Principal ─────────────────────────────────────────────────────
 
 class SEIARAGAgentV2:
     """
-    Agente RAG + BI Determinístico V2 para el portafolio SEIA Chile (91 proyectos).
-    Integra Guardrails dinámicos, memoria de 5 turnos, Router/Decomposer de 3 motores
-    (BI Determinista, Búsqueda Vectorial con pre-filtro + RankGPT, Reporte Global)
-    y un verificador ligero anti-alucinación.
+    Motor documental unificado sobre expedientes del SEIA Chile:
+    - Guardrails dinámicos alimentados desde el catálogo real de LanceDB (91 proyectos).
+    - Memoria conversacional acotada a 5 preguntas con reescritura contextual.
+    - Enrutamiento entre Búsqueda en Expedientes (pre-filtrada + RankGPT) y Reporte Consolidado.
+    - Retroalimentación automática: si el Reporte Consolidado no tiene detalle suficiente,
+      consulta complementariamente los expedientes antes de sintetizar.
+    - Verificación final contra evidencia con limpieza Zero-Leak.
     """
 
     def __init__(
         self,
         db_dir: Optional[Path] = None,
-        json_path: Optional[Path] = None,
         golden_doc_path: Optional[Path] = None,
     ):
         self.db_dir = Path(db_dir) if db_dir else DEFAULT_DB_DIR
-        self.json_path = Path(json_path) if json_path else DEFAULT_JSON_PATH
         self.golden_doc_path = Path(golden_doc_path) if golden_doc_path else DEFAULT_GOLDEN_DOC_PATH
 
         self.client = OpenAI()
-        self.bi_engine = BIEngine(json_path=self.json_path, db_dir=self.db_dir)
 
         if not self.db_dir.exists():
-            raise FileNotFoundError(f"No se encontró el directorio de LanceDB en '{self.db_dir}'.")
+            raise FileNotFoundError(
+                f"No se encontró el directorio de LanceDB en '{self.db_dir}'."
+            )
         self.db = lancedb.connect(str(self.db_dir))
         self.tbl = self.db.open_table(TABLE_NAME)
 
         if not self.golden_doc_path.exists():
-            raise FileNotFoundError(f"No se encontró el reporte global en '{self.golden_doc_path}'.")
+            raise FileNotFoundError(
+                f"No se encontró el Reporte Consolidado en '{self.golden_doc_path}'."
+            )
         with open(self.golden_doc_path, "r", encoding="utf-8") as f:
             self.golden_doc_content = f.read()
 
-        self._project_names = self.bi_engine.get_project_names()
-        self._company_names = self.bi_engine.get_company_names()
-        self._known_regions = sorted(self.bi_engine.df["region"].dropna().unique().tolist())
+        # Catálogo dinámico leído directo desde LanceDB (sin JSON externo ni listas hardcodeadas)
+        arrow_meta = self.tbl.search().select(["proyecto", "region"]).to_arrow()
+        self._project_names: List[str] = sorted(
+            {
+                str(p).strip()
+                for p in pc.unique(arrow_meta["proyecto"]).to_pylist()
+                if p and str(p).strip().lower() != "null"
+            }
+        )
+        self._known_regions: List[str] = sorted(
+            {
+                str(r).strip()
+                for r in pc.unique(arrow_meta["region"]).to_pylist()
+                if r and str(r).strip().lower() != "null"
+            }
+        )
+
+    def get_project_names(self) -> List[str]:
+        return list(self._project_names)
+
+    def get_known_regions(self) -> List[str]:
+        return list(self._known_regions)
 
     def _format_history(self, chat_history: Optional[List[Dict]]) -> str:
-        """Formatea los últimos MAX_HISTORY_TURNS turnos de la conversación."""
+        """Formatea hasta los últimos MAX_HISTORY_TURNS turnos válidos."""
         if not chat_history:
             return ""
         recent = chat_history[-(MAX_HISTORY_TURNS * 2):]
@@ -233,10 +196,7 @@ class SEIARAGAgentV2:
         user_query: str,
         chat_history: Optional[List[Dict]] = None,
     ) -> GuardrailDecision:
-        """
-        Guardrail dinámico con inyección de los 91 proyectos reales de BIEngine
-        + reescritura contextual usando memoria de 5 turnos.
-        """
+        """Guardrail dinámico (catálogo real de 91 proyectos en LanceDB) + reescritura con memoria."""
         q_clean = user_query.strip()
         if not q_clean:
             return GuardrailDecision(is_allowed=False, reason="fuera_de_tema", standalone_query=q_clean)
@@ -264,11 +224,12 @@ class SEIARAGAgentV2:
             "Debes reconocer preguntas naturales por su contexto, nombres de proyectos del catálogo, empresas, regiones o variables técnicas.\n\n"
             "DOMINIO PERMITIDO (is_allowed=True, reason='ok'):\n"
             "- Preguntas sobre CUALQUIER proyecto del catálogo anterior (incluso si el nombre parece común o ambiguo).\n"
-            "- Preguntas sobre 'el portafolio', 'inversión total', 'inversión promedio', 'regiones con mayor inversión', "
-            "'cuántos proyectos', titulares/empresas mineras, regiones/comunas de Chile, proyectos aprobados/rechazados, "
-            "rankings, Pareto o comparaciones.\n"
-            "- Preguntas sobre permisos o trámites ambientales (RCA, EIA, DIA, ICE, ICSARA, Adendas, SEA, DGA, SMA).\n"
-            "- Preguntas sobre temas ambientales o técnicos: agua, desaladoras, glaciares, relaves, fauna, flora, aire, ruido, cierre, vida útil, monitoreo, mitigación, comunidades, consulta indígena, obras.\n"
+            "- Preguntas sobre 'el portafolio', inversiones, regiones/comunas de Chile, titulares/empresas mineras, "
+            "proyectos aprobados/rechazados, rankings, Pareto o comparaciones.\n"
+            "- Preguntas sobre permisos, expedientes o contingencias ambientales (RCA, EIA, DIA, ICE, ICSARA, Adendas, SEA, DGA, SMA, CONAMA).\n"
+            "- Preguntas sobre variables ambientales o técnicas: agua, desaladoras, drenaje ácido, metales pesados, "
+            "glaciares, relaves, tranques, rebalses, planta de neutralización, fauna, flora, aire, ruido, cierre, "
+            "vida útil, monitoreo, mitigación, bocatomas, comunidades, consulta indígena, obras.\n"
             "- Preguntas de seguimiento que dependen del historial reciente.\n"
             "- ANTE DUDA RAZONABLE sobre si la pregunta refiere al portafolio o minería en Chile, PERMÍTELA (is_allowed=True, reason='ok').\n\n"
             "DOMINIO PROHIBIDO (is_allowed=False):\n"
@@ -303,20 +264,15 @@ class SEIARAGAgentV2:
             return GuardrailDecision(is_allowed=False, reason="fuera_de_tema", standalone_query=q_clean)
 
     def decompose_query(self, user_query: str) -> DecomposedQueriesV2:
-        """Descompone la consulta en sub-consultas atómicas y las enruta a bi_determinista, especifico o global."""
-        prompt = f"""Analiza la consulta del usuario y descompónla en sub-consultas atómicas si es compuesta.
+        """Descompone consultas compuestas y enruta entre 'especifico' (Expedientes) y 'global' (Reporte Consolidado)."""
+        prompt = f"""Analiza la consulta del usuario y descompónla en sub-consultas atómicas si es compuesta (por ejemplo, si combina métricas agregadas del portafolio y detalles técnicos de un expediente).
+REGLA CRÍTICA: Conserva SIEMPRE el nombre del proyecto, titular o región en cada sub-consulta específica que derive de la pregunta original (por ejemplo, si la consulta original menciona 'Los Bronces Integrado', cada sub-consulta específica sobre esa faena debe incluir 'Los Bronces Integrado'). NO agregues el nombre de un proyecto puntual a sub-consultas globales del portafolio.
+
 Clasifica cada sub-consulta en una de estas categorías:
 
-1. 'bi_determinista': Preguntas cuantitativas o estructuradas sobre el portafolio:
-   - Sumas, conteos, promedios, porcentajes, rankings, top-N, análisis Pareto (80/20).
-   - Distribuciones o agrupaciones por región, empresa/titular, mineral, estado de aprobación, tipo de proyecto, obra o foco ambiental.
-   - Listados filtrados por región, mineral, estado, consulta indígena, palabra clave de obra o inversión mínima.
-   - Comparaciones estructuradas entre 2 o más proyectos (inversión, vida útil, tasa tpd, región, titular, estado).
-2. 'especifico': Preguntas cualitativas o técnicas de expedientes ambientales (RCA, EIA, Adenda, ICSARA):
-   - Condiciones particulares de una RCA, medidas de mitigación, planes de cierre, monitoreo de agua/glaciares/fauna/relaves, detalles técnicos de un proyecto o proyectos específicos.
-3. 'global': Síntesis cualitativa transversal de todo el portafolio que requiere narrativa ejecutiva:
-   - Tendencias generales del portafolio, motivos de rechazo más frecuentes a nivel cualitativo, visión ejecutiva global.
-4. 'fuera_de_tema': Consultas sin relación con proyectos mineros ni SEIA Chile.
+1. 'global': Consultas transversales o agregadas sobre TODO el portafolio (múltiples proyectos, regiones completas, sumas de inversión, promedios, conteos, porcentajes, Pareto, titulares líderes, comunas con más proyectos, motivos de rechazo frecuentes, consulta indígena del portafolio). Se responden con el Reporte Consolidado del Portafolio.
+2. 'especifico': Consultas sobre uno o pocos proyectos puntuales o sobre detalles técnicos/documentales de expedientes (RCA, EIA, Adenda, ICSARA, observaciones de Participación Ciudadana, drenaje ácido, tranques, neutralización, rebalses, glaciares, Aguas Andinas, bocatomas, ruido, agua, planes de cierre, fiscalización SMA/DGA, cargos previos, inversión o vida útil de un proyecto específico). Se responden buscando directamente en los expedientes.
+3. 'fuera_de_tema': Consultas sin relación con proyectos mineros ni SEIA Chile.
 
 CONSULTA DEL USUARIO: '{user_query}'"""
 
@@ -325,7 +281,7 @@ CONSULTA DEL USUARIO: '{user_query}'"""
                 model="gpt-4o-mini",
                 temperature=0,
                 messages=[
-                    {"role": "system", "content": "Eres un enrutador y descomponeador de consultas de alta precisión para un sistema RAG + BI."},
+                    {"role": "system", "content": "Eres un enrutador y descomponeador de consultas de alta precisión para un sistema de análisis de expedientes ambientales."},
                     {"role": "user", "content": prompt},
                 ],
                 response_format=DecomposedQueriesV2,
@@ -338,82 +294,10 @@ CONSULTA DEL USUARIO: '{user_query}'"""
                 is_compound=False,
             )
 
-    def _dispatch_bi_tool(self, name: str, args: Dict[str, Any]) -> Dict[str, Any]:
-        """Ejecuta de forma determinística el método correspondiente de BIEngine."""
-        if name == "get_portfolio_summary":
-            return self.bi_engine.get_portfolio_summary()
-        if name == "query_projects":
-            return self.bi_engine.query_projects(**args)
-        if name == "aggregate_by":
-            return self.bi_engine.aggregate_by(**args)
-        if name == "compare_projects":
-            return self.bi_engine.compare_projects(**args)
-        if name == "get_project_names":
-            names = self.bi_engine.get_project_names()
-            return {"total": len(names), "project_names": names}
-        if name == "get_company_names":
-            names = self.bi_engine.get_company_names()
-            return {"total": len(names), "company_names": names}
-        return {"error": f"Herramienta BI desconocida: {name}"}
-
-    def execute_bi_query(self, query_text: str, history_context: str = "") -> Tuple[str, List[Dict]]:
-        """Ejecuta una consulta BI usando OpenAI tool calling sobre BIEngine (matemática 100% exacta)."""
-        system_prompt = (
-            "Eres un analista cuantitativo de Business Intelligence del portafolio minero SEIA Chile.\n"
-            "Usa SIEMPRE las herramientas disponibles para obtener cifras exactas; NUNCA calcules ni inventes números.\n"
-            "Presenta los resultados de forma clara, citando las cifras exactas y tablas Markdown entregadas por las herramientas."
-        )
-        history_section = f"HISTORIAL RECIENTE:\n{history_context}\n\n" if history_context else ""
-        messages: List[Dict[str, Any]] = [
-            {"role": "system", "content": system_prompt},
-            {"role": "user", "content": f"{history_section}CONSULTA BI:\n{query_text}"},
-        ]
-
-        collected_chart_data: List[Dict] = []
-
-        try:
-            for _ in range(4):
-                response = self.client.chat.completions.create(
-                    model="gpt-4o-mini",
-                    temperature=0,
-                    messages=messages,
-                    tools=BI_TOOLS,
-                    tool_choice="auto",
-                )
-                msg = response.choices[0].message
-                if not msg.tool_calls:
-                    return (msg.content or "").strip(), collected_chart_data
-
-                messages.append(msg.model_dump(exclude_none=True))
-                for tc in msg.tool_calls:
-                    fn_name = tc.function.name
-                    try:
-                        fn_args = json.loads(tc.function.arguments or "{}")
-                    except json.JSONDecodeError:
-                        fn_args = {}
-                    result = self._dispatch_bi_tool(fn_name, fn_args)
-                    if isinstance(result, dict) and result.get("chart_data"):
-                        collected_chart_data = result["chart_data"]
-
-                    messages.append({
-                        "role": "tool",
-                        "tool_call_id": tc.id,
-                        "content": json.dumps(result, ensure_ascii=False),
-                    })
-
-            final_resp = self.client.chat.completions.create(
-                model="gpt-4o-mini",
-                temperature=0,
-                messages=messages,
-            )
-            return (final_resp.choices[0].message.content or "").strip(), collected_chart_data
-        except Exception as e:
-            return f"Error ejecutando consulta BI determinista: {e}", []
-
     def _extract_lancedb_filter(self, query_text: str) -> Tuple[Optional[str], Optional[str]]:
         """
-        Extrae filtro opcional (proyecto, region, estado) y lo valida contra valores reales
-        para construir una cláusula .where(...) segura para LanceDB.
+        Extrae filtro opcional (proyecto, region, estado) validado contra valores reales de LanceDB.
+        Evita combinar filtro de región cuando ya hay coincidencia de proyecto (protege proyectos Interregional).
         """
         prompt = (
             "Extrae filtros de metadatos SOLO si la consulta menciona explícitamente un proyecto, "
@@ -481,10 +365,11 @@ CONSULTA DEL USUARIO: '{user_query}'"""
         self,
         query_text: str,
         history_context: str = "",
+        fallback_where: Optional[str] = None,
     ) -> Tuple[str, List[Dict], Optional[str]]:
         """
-        Búsqueda vectorial en LanceDB con pre-filtrado opcional (.where) + fallback sin filtro (<3 resultados)
-        + Reranker RankGPT basado en LLM.
+        Búsqueda vectorial en expedientes con pre-filtrado opcional (.where) + fallback (<3 resultados)
+        + Reranker RankGPT + citas con nombre real de archivo origen.
         """
         try:
             res = self.client.embeddings.create(
@@ -502,6 +387,9 @@ CONSULTA DEL USUARIO: '{user_query}'"""
         limit_search = 25 if is_list_query else 20
 
         where_clause, filter_used = self._extract_lancedb_filter(query_text)
+        if not where_clause and fallback_where:
+            where_clause = fallback_where
+            filter_used = fallback_where
 
         try:
             if where_clause:
@@ -526,7 +414,7 @@ CONSULTA DEL USUARIO: '{user_query}'"""
                 rerank_prompt = f"Analiza los siguientes {len(results)} fragmentos recuperados para responder: '{query_text}'.\n\n"
                 for idx, item in enumerate(results):
                     rerank_prompt += f"--- FRAGMENTO INDICE {idx} ---\n"
-                    rerank_prompt += f"Proyecto: {item['proyecto']} | Texto: {item['text'][:450]}...\n\n"
+                    rerank_prompt += f"Proyecto: {item['proyecto']} | Documento: {item.get('archivo_origen', '')} | Texto: {item['text'][:450]}...\n\n"
                 rerank_prompt += (
                     "Selecciona los índices de los fragmentos que aporten información útil, directa y no redundante "
                     "(entre 2 y 6 fragmentos). Excluye fragmentos redundantes o irrelevantes."
@@ -535,7 +423,7 @@ CONSULTA DEL USUARIO: '{user_query}'"""
                     rerank_comp = self.client.beta.chat.completions.parse(
                         model="gpt-4o-mini",
                         messages=[
-                            {"role": "system", "content": "Selector experto de fragmentos para sistema RAG."},
+                            {"role": "system", "content": "Selector experto de fragmentos para consulta de expedientes ambientales."},
                             {"role": "user", "content": rerank_prompt},
                         ],
                         response_format=RerankedIndices,
@@ -574,7 +462,7 @@ CONSULTA DEL USUARIO: '{user_query}'"""
             "Responde basándote estrictamente en los fragmentos recuperados de los expedientes. "
             "Si falta información, indícalo claramente. Cita el proyecto y datos técnicos exactos.\n"
             "Distingue explícitamente cuándo un antecedente proviene de observaciones de Participación Ciudadana (PAC), "
-            "de oficios/resoluciones de la autoridad (SEA/SMA/DGA) o de compromisos del titular, según el campo Documento del contexto.\n"
+            "de oficios/resoluciones de la autoridad (SEA/SMA/DGA/CONAMA) o de compromisos del titular, según el campo Documento del contexto.\n"
             "No menciones términos internos como 'Documento Dorado', 'RAG', 'chunks' ni 'LanceDB'."
         )
         history_section = f"HISTORIAL RECIENTE:\n{history_context}\n\n" if history_context else ""
@@ -593,18 +481,18 @@ CONSULTA DEL USUARIO: '{user_query}'"""
             return f"Error generando respuesta específica: {e}", [], filter_used
 
     def execute_global_query(self, query_text: str, history_context: str = "") -> str:
-        """Responde consultas globales usando Documento_Dorado_SEIA.md + resumen exacto de BIEngine."""
-        bi_summary = self.bi_engine.get_portfolio_summary()["markdown_summary"]
+        """Responde consultas globales usando el Reporte Consolidado del Portafolio (Documento_Dorado_SEIA.md)."""
         system_prompt = (
             "Eres un consultor experto del SEIA Chile.\n"
-            "Responde basándote estrictamente en el Resumen Cuantitativo Exacto y en el Reporte Consolidado del Portafolio.\n"
-            "Cita cifras exactas y regiones según corresponda.\n"
+            "Responde basándote estrictamente en el Reporte Consolidado del Portafolio.\n"
+            "Cita cifras exactas, tablas y regiones según corresponda.\n"
+            "Si el reporte no contiene información suficiente para responder completamente, dilo explícitamente "
+            "(por ejemplo: 'no se especifica' o 'no contiene información suficiente') sin inventar datos.\n"
             "No menciones términos internos como 'Documento Dorado', 'RAG', 'chunks' ni 'LanceDB'."
         )
         history_section = f"HISTORIAL RECIENTE:\n{history_context}\n\n" if history_context else ""
         user_prompt = (
-            f"{history_section}RESUMEN CUANTITATIVO EXACTO (BI):\n{bi_summary}\n\n"
-            f"REPORTE CONSOLIDADO DEL PORTAFOLIO:\n{self.golden_doc_content}\n\n"
+            f"{history_section}REPORTE CONSOLIDADO DEL PORTAFOLIO:\n{self.golden_doc_content}\n\n"
             f"PREGUNTA GLOBAL:\n{query_text}"
         )
         try:
@@ -624,11 +512,12 @@ CONSULTA DEL USUARIO: '{user_query}'"""
         sub_query: SubQueryV2,
         rewritten_query: str,
         history_context: str = "",
+        feedback_from: Optional[str] = None,
+        fallback_where: Optional[str] = None,
     ) -> Dict[str, Any]:
-        """Ejecuta una sub-consulta en su motor correspondiente y retorna el paso trazable."""
+        """Ejecuta una sub-consulta en su motor documental y retorna el paso trazable."""
         start_time = time.time()
         sources: List[Dict] = []
-        chart_data: List[Dict] = []
         filter_used: Optional[str] = None
 
         if sub_query.category == "fuera_de_tema":
@@ -636,16 +525,15 @@ CONSULTA DEL USUARIO: '{user_query}'"""
             answer = (
                 "Soy un asistente especializado exclusivamente en el portafolio de proyectos mineros del SEIA (Chile)."
             )
-        elif sub_query.category == "bi_determinista":
-            agent_name = "BIEngine"
-            answer, chart_data = self.execute_bi_query(sub_query.query, history_context=history_context)
         elif sub_query.category == "global":
-            agent_name = "GlobalReport"
+            agent_name = "ReporteConsolidado"
             answer = self.execute_global_query(sub_query.query, history_context=history_context)
         else:
-            agent_name = "VectorRAG"
+            agent_name = "Expedientes"
             answer, sources, filter_used = self.execute_specific_query_with_sources(
-                sub_query.query, history_context=history_context
+                sub_query.query,
+                history_context=history_context,
+                fallback_where=fallback_where,
             )
 
         elapsed = round(time.time() - start_time, 3)
@@ -656,8 +544,8 @@ CONSULTA DEL USUARIO: '{user_query}'"""
             "rewritten_query": rewritten_query,
             "answer": answer,
             "sources": sources,
-            "chart_data": chart_data,
             "filter_used": filter_used,
+            "feedback_from": feedback_from,
             "blocked": False,
             "time_seconds": elapsed,
         }
@@ -668,14 +556,17 @@ CONSULTA DEL USUARIO: '{user_query}'"""
         sub_results: List[Dict[str, Any]],
         history_context: str = "",
     ) -> str:
-        """Combina las respuestas parciales en una respuesta ejecutiva unificada."""
+        """Combina los resultados de Expedientes y/o Reporte Consolidado en una respuesta ejecutiva unificada."""
         if len(sub_results) == 1:
             return sub_results[0]["answer"]
 
         results_summary = ""
         for i, res in enumerate(sub_results):
+            origin = res["agent"]
+            if res.get("feedback_from"):
+                origin = f"{origin} (complemento desde {res['feedback_from']})"
             results_summary += (
-                f"--- Insumo {i + 1} ({res['agent']} / {res['category']}): {res['query']} ---\n"
+                f"--- Insumo {i + 1} ({origin} / {res['category']}): {res['query']} ---\n"
                 f"{res['answer']}\n\n"
             )
 
@@ -684,7 +575,8 @@ CONSULTA DEL USUARIO: '{user_query}'"""
             "Redacta una respuesta unificada, fluida y profesional a la pregunta del usuario integrando los insumos.\n"
             "REGLAS:\n"
             "- No repitas encabezados de 'Insumo 1'; integra todo naturalmente.\n"
-            "- Mantén exactamente las cifras, tablas y nombres de proyectos de los insumos.\n"
+            "- Mantén exactamente las cifras, fechas, nombres de proyectos y atribuciones (PAC vs autoridad vs titular) de los insumos.\n"
+            "- Si un insumo complementa un vacío de otro, prioriza la evidencia más específica.\n"
             "- Responde en español formal chileno/profesional.\n"
             "- No uses términos internos como 'Documento Dorado', 'RAG', 'chunks', 'LanceDB' ni 'base de datos vectorial'."
         )
@@ -707,44 +599,98 @@ CONSULTA DEL USUARIO: '{user_query}'"""
         self,
         draft_answer: str,
         sub_results: List[Dict[str, Any]],
-    ) -> str:
+        rewritten_query: str,
+    ) -> Tuple[str, Dict[str, Any]]:
         """
-        Crítico/Verificador ligero:
-        1. Valida que cifras y nombres de proyectos en el borrador coincidan con la evidencia recuperada.
-        2. Elimina cualquier jerga interna residual (LanceDB, RAG, chunks, Documento Dorado).
+        Lazo de verificación contra evidencia:
+        1. Contrasta cifras, fechas, nombres de proyectos y atribuciones frente a la evidencia.
+        2. Elimina cualquier jerga interna residual (Zero-Leak).
+        3. Devuelve (respuesta_verificada, paso_trazable_verificador).
         """
+        t0 = time.time()
         cleaned_draft = _strip_internal_jargon(draft_answer)
         if not cleaned_draft:
-            return cleaned_draft
+            return cleaned_draft, {
+                "agent": "Verificador",
+                "category": "verificacion",
+                "query": rewritten_query,
+                "rewritten_query": rewritten_query,
+                "answer": "Sin borrador para auditar.",
+                "audit_status": "verificado",
+                "sources": [],
+                "filter_used": None,
+                "feedback_from": None,
+                "blocked": False,
+                "time_seconds": round(time.time() - t0, 3),
+            }
 
         evidence_text = "\n\n".join(
             f"[{r['agent']}] {r['answer'][:1800]}" for r in sub_results if r.get("answer")
         )
         if not evidence_text:
-            return cleaned_draft
+            return cleaned_draft, {
+                "agent": "Verificador",
+                "category": "verificacion",
+                "query": rewritten_query,
+                "rewritten_query": rewritten_query,
+                "answer": "Limpieza Zero-Leak aplicada.",
+                "audit_status": "verificado",
+                "sources": [],
+                "filter_used": None,
+                "feedback_from": None,
+                "blocked": False,
+                "time_seconds": round(time.time() - t0, 3),
+            }
 
         prompt = (
             "Revisa el BORRADOR DE RESPUESTA frente a la EVIDENCIA.\n"
-            "1. Verifica que todas las cifras (inversiones, conteos, años, porcentajes) y nombres de proyectos "
-            "coincidan fielmente con la EVIDENCIA; corrige cualquier discrepancia.\n"
-            "2. Elimina cualquier referencia a jerga técnica interna ('LanceDB', 'RAG', 'chunks', 'Documento Dorado', 'base de datos vectorial').\n"
-            "3. Si todo está correcto, devuelve el borrador limpio sin agregar comentarios meta.\n\n"
+            "1. Verifica que todas las cifras (inversiones, conteos, años, porcentajes, fechas), "
+            "nombres de proyectos y atribuciones (PAC vs autoridad vs titular) coincidan fielmente con la EVIDENCIA; "
+            "corrige cualquier discrepancia o afirmación no respaldada.\n"
+            "2. Elimina cualquier jerga técnica interna ('LanceDB', 'RAG', 'chunks', 'Documento Dorado', 'base de datos vectorial').\n"
+            "3. Marca status='verificado' si no hubo correcciones factuales, o status='corregido' si ajustaste algún dato.\n"
+            "4. En 'summary' escribe una frase breve en español (máx. 18 palabras) describiendo el resultado de la revisión.\n"
+            "5. En 'verified_answer' entrega únicamente la respuesta final limpia sin comentarios meta.\n\n"
             f"EVIDENCIA:\n{evidence_text}\n\n"
             f"BORRADOR DE RESPUESTA:\n{cleaned_draft}"
         )
         try:
-            resp = self.client.chat.completions.create(
+            resp = self.client.beta.chat.completions.parse(
                 model="gpt-4o-mini",
                 temperature=0,
                 messages=[
-                    {"role": "system", "content": "Eres un auditor editorial estricto. Devuelve únicamente la respuesta final verificada."},
+                    {"role": "system", "content": "Eres un auditor editorial estricto de evidencia documental."},
                     {"role": "user", "content": prompt},
                 ],
+                response_format=VerificationResult,
             )
-            verified = (resp.choices[0].message.content or "").strip()
-            return _strip_internal_jargon(verified) if verified else cleaned_draft
+            parsed = resp.choices[0].message.parsed
+            final_text = _strip_internal_jargon(parsed.verified_answer.strip()) if parsed.verified_answer.strip() else cleaned_draft
+            audit_status = parsed.status
+            summary = parsed.summary.strip() or (
+                "Cifras, nombres y atribuciones contrastados sin discrepancias."
+                if audit_status == "verificado"
+                else "Se ajustaron datos para alinearlos fielmente con la evidencia."
+            )
         except Exception:
-            return cleaned_draft
+            final_text = cleaned_draft
+            audit_status = "verificado"
+            summary = "Limpieza de estilo y validación básica aplicada."
+
+        verification_step = {
+            "agent": "Verificador",
+            "category": "verificacion",
+            "query": rewritten_query,
+            "rewritten_query": rewritten_query,
+            "answer": summary,
+            "audit_status": audit_status,
+            "sources": [],
+            "filter_used": None,
+            "feedback_from": None,
+            "blocked": False,
+            "time_seconds": round(time.time() - t0, 3),
+        }
+        return final_text, verification_step
 
     def query(
         self,
@@ -752,13 +698,16 @@ CONSULTA DEL USUARIO: '{user_query}'"""
         chat_history: Optional[List[Dict]] = None,
     ) -> Tuple[str, List[Dict[str, Any]]]:
         """
-        Punto de entrada principal del Agente SEIA RAG V2.
+        Punto de entrada principal de SEIA RAG V2.
         Retorna (respuesta_final, lista_de_pasos_trazables).
         """
         history_context = self._format_history(chat_history)
 
-        # 0. Guardrails dinámicos + contextualización
+        # 0. Guardrails dinámicos + contextualización con memoria (5 preguntas)
+        t_guard = time.time()
         decision = self.validate_and_contextualize(user_query, chat_history=chat_history)
+        guard_elapsed = round(time.time() - t_guard, 3)
+
         if not decision.is_allowed:
             if decision.reason == "prompt_injection":
                 refusal = (
@@ -779,15 +728,15 @@ CONSULTA DEL USUARIO: '{user_query}'"""
                 "rewritten_query": user_query,
                 "answer": refusal,
                 "sources": [],
-                "chart_data": [],
                 "filter_used": None,
+                "feedback_from": None,
                 "blocked": True,
-                "time_seconds": 0.0,
+                "time_seconds": guard_elapsed,
             }]
 
         effective_query = decision.standalone_query.strip() or user_query
 
-        # 1. Descomposición y enrutamiento
+        # 1. Descomposición y enrutamiento entre Expedientes y Reporte Consolidado
         decomposed = self.decompose_query(effective_query)
 
         if any(sq.category == "fuera_de_tema" for sq in decomposed.sub_queries):
@@ -802,25 +751,63 @@ CONSULTA DEL USUARIO: '{user_query}'"""
                 "rewritten_query": effective_query,
                 "answer": refusal,
                 "sources": [],
-                "chart_data": [],
                 "filter_used": None,
+                "feedback_from": None,
                 "blocked": True,
-                "time_seconds": 0.0,
+                "time_seconds": guard_elapsed,
             }]
+
+        # Si todas las sub-consultas son específicas, heredar el filtro de proyecto de la consulta padre como respaldo
+        all_specific = all(sq.category == "especifico" for sq in decomposed.sub_queries)
+        parent_fallback_where: Optional[str] = None
+        if all_specific:
+            pw, _ = self._extract_lancedb_filter(effective_query)
+            if pw and "proyecto =" in pw:
+                parent_fallback_where = pw
 
         # 2. Ejecución en paralelo
         with ThreadPoolExecutor(max_workers=3) as executor:
             futures = [
-                executor.submit(self.execute_sub_query, sq, effective_query, history_context)
+                executor.submit(
+                    self.execute_sub_query,
+                    sq,
+                    effective_query,
+                    history_context,
+                    None,
+                    parent_fallback_where,
+                )
                 for sq in decomposed.sub_queries
             ]
             sub_results = [f.result() for f in futures]
 
-        # 3. Síntesis y verificación
+        # 3. Retroalimentación automática: Reporte Consolidado → Expedientes
+        feedback_queries = [
+            r["query"]
+            for r in sub_results
+            if r["agent"] == "ReporteConsolidado" and _needs_expediente_feedback(r["answer"])
+        ]
+        if feedback_queries:
+            with ThreadPoolExecutor(max_workers=2) as executor:
+                fb_futures = [
+                    executor.submit(
+                        self.execute_sub_query,
+                        SubQueryV2(query=fq, category="especifico"),
+                        effective_query,
+                        history_context,
+                        "Reporte Consolidado",
+                    )
+                    for fq in feedback_queries
+                ]
+                sub_results.extend(f.result() for f in fb_futures)
+
+        # 4. Síntesis y lazo de verificación contra evidencia
         draft_answer = self.synthesize_answers(
             original_query=effective_query,
             sub_results=sub_results,
             history_context=history_context,
         )
-        final_answer = self._verify_and_polish(draft_answer, sub_results)
-        return final_answer, sub_results
+        final_answer, verification_step = self._verify_and_polish(
+            draft_answer, sub_results, effective_query
+        )
+        all_steps = [*sub_results, verification_step]
+        return final_answer, all_steps

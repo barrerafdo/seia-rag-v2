@@ -1,6 +1,6 @@
 """
 Batería de pruebas en vivo para los casos de contingencia de Mina Los Bronces
-(Los Bronces Integrado — Anglo American Sur S.A.) sobre SEIARAGAgentV2.
+(Los Bronces Integrado — Anglo American Sur S.A.) sobre SEIA RAG V2 (sin BI).
 
 Ejecución:
     python tests/test_los_bronces_contingencia.py
@@ -30,31 +30,31 @@ TEST_CASES: List[Dict] = [
         "id": "LB-1",
         "title": "Drenaje ácido, metales pesados y cargos previos",
         "query": (
-            "¿Qué antecedentes sobre drenaje ácido, aumento de metales pesados "
-            "(cobre, hierro, manganeso, aluminio) y cargos sancionatorios previos "
-            "registra el expediente de Los Bronces Integrado?"
+            "¿Existían alertas previas, problemas de neutralización y cargos sancionatorios por "
+            "drenaje ácido, aumento de metales pesados (cobre, hierro, manganeso, aluminio) o "
+            "falta de entrega de información en el expediente de Los Bronces Integrado?"
         ),
-        "compound_bi": False,
+        "compound_global": False,
     },
     {
         "id": "LB-2",
         "title": "Tranques Pérez Caldera, Estero San Francisco y rebalses",
         "query": (
-            "¿Qué riesgos y observaciones existen en Los Bronces Integrado sobre "
-            "los tranques de relaves Pérez Caldera I y II en la cuenca del Estero "
-            "San Francisco ante rebalses, deshielos o filtraciones?"
+            "¿Qué alertas y análisis de riesgo de rebalse, filtraciones o colapso existían sobre "
+            "los tranques Pérez Caldera I y II en la cuenca del Estero San Francisco dentro del "
+            "expediente de Los Bronces Integrado?"
         ),
-        "compound_bi": False,
+        "compound_global": False,
     },
     {
         "id": "LB-3",
         "title": "Planta de neutralización, piscinas y balance hídrico",
         "query": (
-            "¿Qué señala el expediente de Los Bronces Integrado sobre la planta de "
-            "neutralización, estanques acumuladores, piscinas de agua recuperada "
-            "y el balance de aguas?"
+            "¿Qué alertas u observaciones técnicas aparecen en el expediente de Los Bronces Integrado "
+            "sobre la planta de neutralización, estanques acumuladores, piscinas de agua recuperada "
+            "y el balance de aguas en época de deshielo?"
         ),
-        "compound_bi": False,
+        "compound_global": False,
     },
     {
         "id": "LB-4",
@@ -64,17 +64,17 @@ TEST_CASES: List[Dict] = [
             "hidrogeología y posibles afectaciones hacia las subcuencas y bocatomas "
             "aguas abajo en el expediente de Los Bronces Integrado?"
         ),
-        "compound_bi": False,
+        "compound_global": False,
     },
     {
         "id": "LB-6",
-        "title": "BI + Expediente: Ficha portafolio + Estero San Francisco y glaciares",
+        "title": "Compuesta Global + Expediente: Portafolio + Estero San Francisco y glaciares",
         "query": (
-            "¿Cuál es la inversión, vida útil, titular y estado de Los Bronces Integrado "
-            "en el portafolio, y qué advertencias críticas aparecen en su expediente sobre "
+            "¿Cuáles son los principales motivos de rechazo ambiental del portafolio completo "
+            "y qué alertas críticas aparecen en el expediente de Los Bronces Integrado sobre "
             "el Estero San Francisco y los glaciares?"
         ),
-        "compound_bi": True,
+        "compound_global": True,
     },
 ]
 
@@ -95,74 +95,63 @@ def main() -> int:
 
         errors: List[str] = []
 
-        # 1. No debe bloquearse
         if any(bool(s.get("blocked", False)) for s in steps):
             errors.append("Consulta bloqueada inesperadamente por Guardrail.")
 
-        # 2. Al menos un paso VectorRAG con filtro proyecto = 'Los Bronces Integrado' sin fallback_unfiltered
-        vector_steps = [s for s in steps if s.get("agent") == "VectorRAG"]
-        if not vector_steps:
-            errors.append("No se ejecutó ningún paso VectorRAG.")
+        exp_steps = [s for s in steps if s.get("agent") == "Expedientes"]
+        if not exp_steps:
+            errors.append("No se ejecutó ningún paso Expedientes.")
         else:
             has_exact_filter = any(
                 "proyecto = 'Los Bronces Integrado'" in (s.get("filter_used") or "")
                 and "fallback_unfiltered" not in (s.get("filter_used") or "")
-                for s in vector_steps
+                for s in exp_steps
             )
             if not has_exact_filter:
-                filters_seen = [s.get("filter_used") for s in vector_steps]
+                filters_seen = [s.get("filter_used") for s in exp_steps]
                 errors.append(
-                    f"Ningún paso VectorRAG aplicó filtro exacto sin fallback. Vistos: {filters_seen}"
+                    f"Ningún paso Expedientes aplicó filtro exacto sin fallback. Vistos: {filters_seen}"
                 )
 
-            # 3. Fuentes no vacías con nombres reales de archivo origen (no genéricos 'Expediente —')
-            all_sources = [src for s in vector_steps for src in (s.get("sources") or [])]
+            all_sources = [src for s in exp_steps for src in (s.get("sources") or [])]
             if not all_sources:
-                errors.append("VectorRAG retornó sources vacíos.")
-            else:
-                has_real_doc = any(
-                    not str(src.get("doc", "")).startswith("Expediente — ")
-                    for src in all_sources
-                )
-                if not has_real_doc:
-                    errors.append(f"Las fuentes no muestran nombres reales de archivo: {all_sources[:3]}")
+                errors.append("Expedientes retornó sources vacíos.")
+            elif not any(not str(src.get("doc", "")).startswith("Expediente — ") for src in all_sources):
+                errors.append(f"Las fuentes no muestran nombres reales de archivo: {all_sources[:3]}")
 
-        # 4. Sin jerga interna
+        ver_steps = [s for s in steps if s.get("agent") == "Verificador"]
+        if len(ver_steps) != 1:
+            errors.append(f"Se esperaba 1 paso Verificador, se obtuvieron {len(ver_steps)}.")
+
+        if case["compound_global"]:
+            glb_steps = [s for s in steps if s.get("agent") == "ReporteConsolidado"]
+            if not glb_steps:
+                errors.append("No se activó ReporteConsolidado en la consulta compuesta.")
+
         for pat in FORBIDDEN_JARGON:
             if pat.search(answer):
                 errors.append(f"Jerga interna detectada: {pat.pattern}")
-
-        # 5. Caso compuesto: validar BIEngine + cifras exactas
-        if case["compound_bi"]:
-            bi_steps = [s for s in steps if s.get("agent") == "BIEngine"]
-            if not bi_steps:
-                errors.append("No se activó BIEngine en la consulta compuesta.")
-            norm_ans = answer.replace(".", "").replace(",", "")
-            if "3000" not in norm_ans:
-                errors.append("La respuesta compuesta no incluye la inversión de 3000 MM USD.")
-            if not re.search(r"\b14\b", answer):
-                errors.append("La respuesta compuesta no incluye la vida útil de 14 años.")
 
         status = "PASS" if not errors else "FAIL"
         if not errors:
             passed += 1
 
         agents_summary = ", ".join(
-            f"{s.get('agent')}({s.get('category')}, filter={s.get('filter_used')}, t={s.get('time_seconds')}s)"
+            f"{s.get('agent')}({s.get('category')}, filter={s.get('filter_used')}, fb={s.get('feedback_from')}, t={s.get('time_seconds')}s)"
             for s in steps
         )
         all_sources_docs = [
             f"{src.get('doc')} [{src.get('seccion')}, sim={src.get('score')}]"
-            for s in steps
+            for s in exp_steps
             for src in (s.get("sources") or [])
         ]
 
         print(f"\n[{status}] {case['id']} — {case['title']} ({elapsed:.2f}s)")
-        print(f"  Agentes : {agents_summary}")
+        print(f"  Pasos   : {agents_summary}")
         print(f"  Fuentes ({len(all_sources_docs)}): {all_sources_docs[:5]}")
         if errors:
             print(f"  ERRORES : {errors}")
-        snippet = answer.replace("\n", " ")[:480]
+        snippet = answer.replace("\n", " ")[:460]
         print(f"  Respuesta (extracto): {snippet}...")
 
     print("\n" + "=" * 80)

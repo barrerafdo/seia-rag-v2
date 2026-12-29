@@ -1,72 +1,83 @@
-# SEIA RAG V2
+# SEIA RAG — Explorador de Expedientes Ambientales (V2)
 
-Modular multi-agent RAG system for Chilean mining environmental impact assessments (SEIA / RCA), built with LanceDB, OpenAI, and Streamlit.
+Aplicación de búsqueda semántica y análisis documental sobre **91 megaproyectos mineros** (149.341 fragmentos de RCAs, ICEs, ICSARAs y Anexos PAC) del **Sistema de Evaluación de Impacto Ambiental (SEIA)** de Chile, evaluados entre 1997 y enero de 2024.
 
-## Architecture
+---
 
-SEIA RAG V2 separates data infrastructure, retrieval, and agent orchestration into dedicated modules:
+## Arquitectura V2 (Flujo conectado con retroalimentación)
 
-- **Data & Infrastructure (`core/db_manager.py`, `scripts/optimize_lancedb.py`)**
-  - Thread-safe LanceDB bootstrap (`ensure_lancedb_ready`, `open_seia_table`) that downloads `lancedb_data.zip` from `barrerafdo/seia-lancedb-dataset` onto app disk when `data/lancedb_data/seia_chunks.lance` is absent, extracts it, deletes the zip immediately, and cleans up temporary directories.
-  - Offline/maintenance optimization script supporting fragment compaction, old-version cleanup, and `IVF_PQ` cosine vector indexing.
-- **Multi-Agent Pipeline (`core/`)**
-  - **Router / Planner**: Classifies queries into global portfolio analytics (`data/business_intelligence_global.json`), curated synthesis (`data/Documento_Dorado_SEIA.md`), or granular chunk retrieval (`seia_chunks`).
-  - **Retriever Agent**: Executes hybrid vector + metadata-filtered queries against LanceDB (`seia_chunks`).
-  - **Verifier & Synthesizer**: Grounds answers in retrieved RCA/EIA citations (`proyecto`, `numero_rca`, `fecha_rca`, `archivo_origen`) and enforces guardrails.
-- **UI (`app.py`, `.streamlit/`)**
-  - Streamlit chat interface with conversation memory and citation rendering.
+```text
+Consulta + Memoria (5 preguntas)
+   │
+   ▼
+Guardrails dinámicos (catálogo real de 91 proyectos en LanceDB) & Enrutador
+   ├──► Búsqueda en Expedientes (pre-filtro .where() + k=20 + RankGPT + citas reales)
+   └──► Reporte Consolidado del Portafolio
+             │
+             └──(si falta detalle suficiente)──↩ Retroalimentación automática a Expedientes
+   │
+   ▼
+Síntesis ⇄ Verificador de Evidencia (audita cifras, fechas, atribuciones y Zero-Leak)
+   │
+   ▼
+Respuesta Final con Fuentes de Documentos Clave
+```
 
-## Project Structure
+### Mejoras clave respecto a V1
+- **Fuente única de verdad documental:** sin capas BI paralelas que puedan contradecir el expediente real ante vacíos u outliers.
+- **Pre-filtrado por metadatos en LanceDB:** protege proyectos `Interregional` (como *Los Bronces Integrado*) evitando combinar filtros incompatibles de región cuando ya hay coincidencia exacta de proyecto, con fallback automático sin filtro si hay menos de 3 resultados.
+- **Citas con documento real:** cada tarjeta muestra el `archivo_origen` exacto y distingue observaciones ciudadanas (PAC), autoridad (SEA/SMA/DGA/CONAMA) y titular.
+- **Retroalimentación automática:** si el Reporte Consolidado carece de detalle suficiente, se consulta complementariamente los expedientes antes de sintetizar.
+- **Verificador contra evidencia:** audita cifras, fechas, nombres de proyectos y elimina jerga interna antes de mostrar la respuesta.
+- **Memoria de 5 preguntas y guardrails dinámicos:** lee el catálogo real de 91 proyectos directo desde LanceDB y bloquea consultas fuera de ámbito o *prompt injection* sin consumir memoria ni llamar al modelo base.
+- **Comparativa en vivo `SIN RAG` vs `CON RAG`:** solo preguntas por perfil (incluyendo **Contingencia Los Bronces**), sin respuestas estáticas precargadas.
+
+---
+
+## Estructura del Proyecto
 
 ```text
 seia_rag_v2/
-├── .streamlit/config.toml
+├── app.py                              # Frontend Streamlit (estética V1 + diagrama conectado)
 ├── core/
-│   ├── __init__.py
-│   └── db_manager.py
+│   ├── db_manager.py                   # Descarga segura de LanceDB en disco de app (fuera de /tmp)
+│   └── rag_agent_v2.py                 # Motor RAG con memoria, guardrails, retroalimentación y verificador
 ├── data/
-│   ├── business_intelligence_global.json
-│   ├── Documento_Dorado_SEIA.md
-│   └── lancedb_data/            # Git-ignored; auto-downloaded at runtime if missing
+│   ├── Documento_Dorado_SEIA.md        # Reporte Consolidado del Portafolio
+│   └── lancedb_data/                   # Base vectorial LanceDB (descargada desde HF en cloud)
 ├── scripts/
-│   └── optimize_lancedb.py
+│   └── optimize_lancedb.py             # Compactación, limpieza de versiones viejas e índice IVF_PQ
 ├── tests/
+│   ├── test_v2_suite.py                # Suite unitaria e integración (catálogo, guardrails, memoria, filtro)
+│   └── test_los_bronces_contingencia.py# Pruebas en vivo de los casos de contingencia Los Bronces
 ├── Dockerfile
-├── requirements.txt
-└── README.md
+└── requirements.txt
 ```
 
-## Local Setup
+---
+
+## Ejecución local
 
 ```bash
-python -m venv .venv
-source .venv/bin/activate
 pip install -r requirements.txt
-```
-
-Configure `.env` with your `OPENAI_API_KEY`, then run:
-
-```bash
+# Configurar OPENAI_API_KEY en .env
 streamlit run app.py
 ```
 
-## LanceDB Optimization
-
-Inspect the local database safely (dry-run is the default):
+## Pruebas
 
 ```bash
-python scripts/optimize_lancedb.py --dry-run
+python tests/test_v2_suite.py
+python tests/test_los_bronces_contingencia.py
 ```
 
-Apply compaction, old-version cleanup, and `IVF_PQ` index creation:
+## Optimización opcional de LanceDB
 
 ```bash
-python scripts/optimize_lancedb.py --apply
+python scripts/optimize_lancedb.py --dry-run --db-dir data/lancedb_data
+python scripts/optimize_lancedb.py --apply --db-dir data/lancedb_data
 ```
 
-## Docker Deployment
+---
 
-```bash
-docker build -t seia-rag-v2 .
-docker run -p 7860:7860 --env-file .env seia-rag-v2
-```
+**Autor:** Fernando Barrera G. · Data Scientist · LLM Engineer · RAG Specialist · [barrera.fdo@outlook.com](mailto:barrera.fdo@outlook.com)
