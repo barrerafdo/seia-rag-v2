@@ -199,7 +199,6 @@ _init_session_state()
 # ── Helpers de renderizado ───────────────────────────────────────────────────
 
 CURATED_EXAMPLES: List[Tuple[str, str]] = [
-    ("Selecciona una pregunta de ejemplo...", ""),
     (
         "🚨 [Alerta · Drenaje ácido] ¿Existían alertas y cargos previos por aguas ácidas y metales pesados?",
         "¿Existían alertas previas, problemas de neutralización y cargos sancionatorios por drenaje ácido, aumento de metales pesados (cobre, hierro, manganeso, aluminio) o falta de entrega de información en el expediente de Los Bronces Integrado?",
@@ -215,10 +214,6 @@ CURATED_EXAMPLES: List[Tuple[str, str]] = [
     (
         "🚨 [Alerta · Aguas Andinas y Cuenca] ¿Qué impugnó Aguas Andinas sobre hidrología y el riesgo aguas abajo?",
         "¿Qué observaciones e impugnaciones formuló Aguas Andinas sobre hidrología, hidrogeología y posibles afectaciones hacia las subcuencas y bocatomas aguas abajo en el expediente de Los Bronces Integrado?",
-    ),
-    (
-        "🚨 [Alerta · Contingencias y SMA/DGA] ¿Qué falencias de planes de contingencia y alarmas tempranas se advirtieron?",
-        "¿Qué alertas, falencias o exigencias sobre planes de contingencia, sistemas de alarma temprana y fiscalización de la SMA y la DGA figuran en el expediente de Los Bronces Integrado?",
     ),
     (
         "🚨 [Análisis Integral · BI + Riesgos] Ficha del proyecto Los Bronces + alertas críticas en San Francisco y glaciares",
@@ -596,7 +591,7 @@ with tab_chat:
 
     with st.expander(
         "🚨 Alertas Previas Detectadas — Contingencia Los Bronces (Preguntas y Respuestas)",
-        expanded=False,
+        expanded=(len(st.session_state.display_turns) == 0),
     ):
         st.markdown(
             """
