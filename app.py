@@ -425,6 +425,78 @@ html, body, [class*="css"], button, input, select, textarea {
     height: auto;
     display: block;
 }
+.flow-stage {
+    position: relative;
+    width: 100%;
+    min-width: 820px;
+}
+.svg-hotspot {
+    position: absolute;
+    border-radius: 12px;
+    cursor: help;
+    border: 2px solid transparent;
+    background: transparent;
+    transition: border-color 0.16s ease, box-shadow 0.16s ease, background 0.16s ease;
+    z-index: 10;
+}
+.svg-hotspot:hover,
+.svg-hotspot:focus {
+    border-color: #2563eb;
+    background: rgba(37, 99, 235, 0.04);
+    box-shadow: 0 8px 20px -4px rgba(37, 99, 235, 0.22);
+    outline: none;
+    z-index: 50;
+}
+.flow-tip {
+    position: absolute;
+    width: 295px;
+    background: #0f172a;
+    color: #f8fafc;
+    border: 1px solid #334155;
+    border-radius: 11px;
+    padding: 11px 13px;
+    box-shadow: 0 14px 32px rgba(15, 23, 42, 0.34);
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    z-index: 100;
+    transition: opacity 0.16s ease, transform 0.16s ease;
+}
+.flow-tip.tip-down { top: calc(100% + 9px); }
+.flow-tip.tip-up { bottom: calc(100% + 9px); }
+.flow-tip.tip-align-left,
+.mini-tip.tip-align-left { left: 0; }
+.flow-tip.tip-align-center,
+.mini-tip.tip-align-center { left: 50%; transform: translateX(-50%); }
+.flow-tip.tip-align-right,
+.mini-tip.tip-align-right { right: 0; }
+.svg-hotspot:hover .flow-tip,
+.svg-hotspot:focus .flow-tip {
+    opacity: 1;
+    visibility: visible;
+}
+.tip-head {
+    font-size: 11px;
+    font-weight: 700;
+    color: #93c5fd;
+    margin: 0 0 4px 0;
+}
+.tip-body {
+    font-size: 10.5px;
+    color: #e2e8f0;
+    line-height: 1.5;
+    margin: 0 0 6px 0;
+}
+.tip-tech {
+    font-size: 9.5px;
+    color: #cbd5e1;
+    background: rgba(148, 163, 184, 0.14);
+    border: 1px solid rgba(148, 163, 184, 0.22);
+    border-radius: 6px;
+    padding: 4px 7px;
+    line-height: 1.38;
+    margin: 0;
+}
 .trace-row {
     display: flex;
     flex-wrap: wrap;
@@ -491,6 +563,7 @@ html, body, [class*="css"], button, input, select, textarea {
     background: #ffffff; border: 1px solid #e5e7eb; border-radius: 14px;
     padding: 11px 16px; margin-bottom: 0.75rem;
     box-shadow: 0 1px 2px rgba(0,0,0,0.03);
+    overflow: visible; position: relative; z-index: 30;
 }
 .how-text {
     font-size: 11.5px; color: #374151; line-height: 1.5; margin: 0 0 8px 0;
@@ -499,9 +572,29 @@ html, body, [class*="css"], button, input, select, textarea {
     display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
 }
 .mini-step {
+    position: relative; cursor: help;
     display: inline-flex; align-items: center; gap: 6px; background: #f8fafc;
     border: 1px solid #e2e8f0; border-radius: 9px; padding: 5px 10px;
     font-size: 10.5px; color: #1e293b; flex: 1 1 170px;
+    transition: border-color 0.16s ease, box-shadow 0.16s ease, background 0.16s ease;
+}
+.mini-step:hover,
+.mini-step:focus {
+    border-color: #3b82f6; background: #eff6ff;
+    box-shadow: 0 3px 10px rgba(37, 99, 235, 0.12);
+    outline: none;
+}
+.mini-tip {
+    position: absolute; top: calc(100% + 8px); width: 260px;
+    background: #0f172a; color: #f8fafc; border: 1px solid #334155;
+    border-radius: 10px; padding: 10px 12px; font-size: 10.5px; line-height: 1.48;
+    box-shadow: 0 12px 28px rgba(15, 23, 42, 0.28);
+    opacity: 0; visibility: hidden; pointer-events: none; z-index: 1000;
+    transition: opacity 0.16s ease, transform 0.16s ease;
+}
+.mini-step:hover .mini-tip,
+.mini-step:focus .mini-tip {
+    opacity: 1; visibility: visible;
 }
 .mini-step-num {
     font-size: 9.5px; font-weight: 800; color: #2563eb; background: #eff6ff;
@@ -904,18 +997,130 @@ def _build_pipeline_svg(last_turn: Optional[Dict[str, Any]], memory_used: int) -
     )
 
 
+def _build_pipeline_hotspots(last_turn: Optional[Dict[str, Any]], memory_used: int) -> str:
+    """Genera los 8 overlays interactivos hover/focus alineados al viewBox 1140x416."""
+    live_01 = f"Memoria activa: {memory_used}/{MAX_HISTORY_TURNS} turnos en sesión."
+    live_02 = "Catálogo dinámico de 91 proyectos + defensa ante prompt injection."
+    live_03 = "Divide en hasta 3 sub-consultas paralelas heredando filtro de proyecto."
+    live_04 = "149.341 fragmentos en LanceDB + lazo automático si el resumen global no basta."
+    live_05 = "Evalúa top-20 candidatos y selecciona entre 2 y 6 fragmentos sin redundancia."
+    live_06 = "Cita archivo origen real, titular, RCA y distingue PAC vs autoridad vs titular."
+    live_07 = "Combina insumos paralelos con gpt-4o (compuestas) o gpt-4o-mini (directas)."
+    live_08 = "Contrasta cifras, fechas, nombres y atribuciones + limpieza Zero-Leak."
+
+    if last_turn:
+        steps: List[Dict[str, Any]] = last_turn.get("steps") or []
+        is_blocked = bool(last_turn.get("blocked", False))
+        rewritten = str(last_turn.get("standalone_query") or last_turn.get("user_query") or "")
+        was_rewritten = (
+            not is_blocked
+            and rewritten.strip().lower() != str(last_turn.get("user_query") or "").strip().lower()
+        )
+        if was_rewritten:
+            live_01 = f"Reescrita en este turno: {rewritten[:100]}"
+        if is_blocked:
+            reason = str(last_turn.get("block_reason") or "fuera_de_tema")
+            live_02 = f"Bloqueada en este turno ({reason}) antes de consultar datos."
+        else:
+            exp_steps = [s for s in steps if s.get("agent") == "Expedientes"]
+            glb_steps = [s for s in steps if s.get("agent") == "ReporteConsolidado"]
+            total_sub = len(exp_steps) + len(glb_steps)
+            route = "documentos y resumen global" if (exp_steps and glb_steps) else ("resumen global" if glb_steps else "documentos")
+            live_02 = f"Dominio válido · ruta: {route}."
+            live_03 = f"Último turno: {total_sub} sub-consulta(s) hacia {route}."
+            if exp_steps:
+                ret_time = sum(float(s.get("time_seconds", 0.0)) for s in [*exp_steps, *glb_steps])
+                filters = [str(s.get("filter_used")) for s in exp_steps if s.get("filter_used")]
+                fb_steps = [s for s in exp_steps if s.get("feedback_from")]
+                f_note = f"Filtro: {filters[0][:75]}" if filters else "Sin filtro de proyecto"
+                fb_note = f" · {len(fb_steps)} complemento(s) desde resumen global" if fb_steps else ""
+                live_04 = f"{f_note} · {ret_time:.2f}s{fb_note}."
+            else:
+                live_04 = "Consulta respondida con el resumen agregado de los 91 proyectos."
+            ver_step = next((s for s in steps if s.get("agent") == "Verificador"), None)
+            if ver_step:
+                audit_status = str(ver_step.get("audit_status") or "verificado")
+                vt = float(ver_step.get("time_seconds", 0.0))
+                live_08 = f"Último turno ({audit_status}, {vt:.2f}s): {str(ver_step.get('answer') or '')}"
+
+    specs = [
+        (
+            "2.6316%", "12.9808%", "tip-down", "tip-align-left",
+            "01 · Query + Memoria",
+            "Interpreta preguntas de seguimiento (como «¿y en qué región está?») usando el historial reciente y las transforma en una consulta autónoma antes de buscar.",
+            live_01,
+        ),
+        (
+            "27.1930%", "12.9808%", "tip-down", "tip-align-center",
+            "02 · Guardrails & Router",
+            "Valida que la pregunta pertenezca al ámbito minero y ambiental usando el catálogo real de 91 proyectos, frena prompt injections y decide si ir a documentos o al resumen global.",
+            live_02,
+        ),
+        (
+            "51.7544%", "12.9808%", "tip-down", "tip-align-center",
+            "03 · Decomposer",
+            "Divide preguntas compuestas en hasta 3 sub-consultas paralelas (por ejemplo, una global y otra técnica) heredando el filtro del proyecto para no mezclar faenas.",
+            live_03,
+        ),
+        (
+            "76.3158%", "12.9808%", "tip-down", "tip-align-right",
+            "04 · Pre-filtro & Retrieval (k=20/25)",
+            "Pre-filtra por proyecto, región o estado (protegiendo proyectos Interregional) con respaldo automático si hay menos de 3 coincidencias, y complementa con documentos si el resumen global queda corto.",
+            live_04,
+        ),
+        (
+            "2.6316%", "58.6538%", "tip-up", "tip-align-left",
+            "05 · LLM Reranker (RankGPT)",
+            "Evalúa semánticamente los primeros 20 fragmentos recuperados con gpt-4o-mini y selecciona solo los 2 a 6 pasajes más útiles y no redundantes para reducir ruido y alucinaciones.",
+            live_05,
+        ),
+        (
+            "27.1930%", "58.6538%", "tip-up", "tip-align-center",
+            "06 · Metadatos & Fuentes",
+            "Adjunta el nombre real del documento origen (ej. Anexo Participación Ciudadana, Oficio DGA, Resolución), titular y RCA, diferenciando observaciones ciudadanas (PAC) de autoridad o titular.",
+            live_06,
+        ),
+        (
+            "51.7544%", "58.6538%", "tip-up", "tip-align-center",
+            "07 · Síntesis",
+            "Integra los insumos paralelos y el hilo de la conversación en una respuesta ejecutiva clara en español, conservando cifras, fechas y atribuciones exactas.",
+            live_07,
+        ),
+        (
+            "76.3158%", "58.6538%", "tip-up", "tip-align-right",
+            "08 · Verificador de Evidencia",
+            "Audita el borrador frente a las fuentes recuperadas para detectar y corregir discrepancias en cifras, fechas o atribuciones, y limpia cualquier jerga técnica interna (Zero-Leak).",
+            live_08,
+        ),
+    ]
+
+    hotspots = []
+    for left, top, v_cls, h_cls, head, body, tech in specs:
+        hotspots.append(
+            f'<div class="svg-hotspot" tabindex="0" aria-label="{html.escape(head, quote=True)}" '
+            f'style="left:{left};top:{top};width:21.0526%;height:26.9231%;">'
+            f'<div class="flow-tip {v_cls} {h_cls}">'
+            f'<p class="tip-head">{html.escape(head)}</p>'
+            f'<p class="tip-body">{html.escape(body)}</p>'
+            f'<p class="tip-tech">{html.escape(tech)}</p>'
+            '</div></div>'
+        )
+    return "".join(hotspots)
+
+
 def _render_pipeline_steps(last_turn: Optional[Dict[str, Any]], memory_used: int) -> None:
-    """Renderiza el diagrama SVG conectado (01 a 08) y la traza del último turno."""
+    """Renderiza el diagrama SVG conectado (01 a 08) con tooltips hover y traza en vivo."""
     svg = _build_pipeline_svg(last_turn, memory_used)
+    hotspots = _build_pipeline_hotspots(last_turn, memory_used)
     title = (
         "Flujo RAG Agéntico — recorrido del último turno"
         if last_turn
         else "Flujo RAG Agéntico — cómo se construye la respuesta"
     )
     legend = (
-        "Flechas y lazos resaltados según la ejecución real"
+        "Pasa el cursor sobre cada caja para inspeccionar detalles · flechas resaltadas según el último turno"
         if last_turn
-        else "Envía una consulta para iluminar flechas, tiempos y retroalimentación"
+        else "Pasa el cursor sobre cada caja para ver qué hace · envía una consulta para iluminar la ruta"
     )
 
     trace_html = ""
@@ -955,7 +1160,7 @@ def _render_pipeline_steps(last_turn: Optional[Dict[str, Any]], memory_used: int
     panel_html = (
         '<div class="flow-panel">'
         f'<div class="flow-label"><span>{html.escape(title)}</span><span class="flow-legend">{html.escape(legend)}</span></div>'
-        f'<div class="flow-svg-wrap">{svg}</div>'
+        f'<div class="flow-svg-wrap"><div class="flow-stage">{svg}{hotspots}</div></div>'
         f'{trace_html}'
         '</div>'
     )
@@ -985,24 +1190,28 @@ st.markdown("""
     Este sistema combina dos fuentes complementarias: <b>búsqueda semántica pre-filtrada</b> sobre fragmentos reales de cada documento (para preguntas específicas de un proyecto o riesgo técnico) y un <b>resumen agregado del portafolio completo</b> (para conteos, rankings y porcentajes sobre los 91 proyectos). Antes de responder, un verificador contrasta cifras, nombres y atribuciones frente a la evidencia recuperada, permitiéndote comparar en vivo <b>SIN RAG</b> frente a <b>CON RAG</b>.
   </p>
   <div class="mini-flow">
-    <div class="mini-step">
+    <div class="mini-step" tabindex="0">
       <span class="mini-step-num">1</span>
       <span><b>Consulta + Memoria</b><span class="mini-step-sub">Entiende seguimientos (5 turnos)</span></span>
+      <div class="mini-tip tip-align-left"><p class="tip-head">1 · Consulta + Memoria</p><p class="tip-body">Reescribe preguntas de seguimiento (ej. «¿y en qué región está?») usando hasta 5 turnos previos sin perder el contexto.</p></div>
     </div>
     <span class="mini-arrow">→</span>
-    <div class="mini-step">
+    <div class="mini-step" tabindex="0">
       <span class="mini-step-num">2</span>
       <span><b>Guardrails &amp; Enrutador</b><span class="mini-step-sub">Documentos o resumen global</span></span>
+      <div class="mini-tip tip-align-center"><p class="tip-head">2 · Guardrails &amp; Enrutador</p><p class="tip-body">Valida que la consulta pertenezca al dominio minero y ambiental usando el catálogo real de 91 proyectos y decide si buscar en documentos o en el resumen global.</p></div>
     </div>
     <span class="mini-arrow">→</span>
-    <div class="mini-step">
+    <div class="mini-step" tabindex="0">
       <span class="mini-step-num">3</span>
       <span><b>Retrieval + Reranker</b><span class="mini-step-sub">Pre-filtro + selección RankGPT</span></span>
+      <div class="mini-tip tip-align-center"><p class="tip-head">3 · Retrieval + Reranker</p><p class="tip-body">Aplica pre-filtro por proyecto o región en 149.341 fragmentos de LanceDB y RankGPT conserva los 2 a 6 pasajes más precisos.</p></div>
     </div>
     <span class="mini-arrow">→</span>
-    <div class="mini-step">
+    <div class="mini-step" tabindex="0">
       <span class="mini-step-num">4</span>
       <span><b>Síntesis Verificada</b><span class="mini-step-sub">Contrasta cifras y cita fuentes</span></span>
+      <div class="mini-tip tip-align-right"><p class="tip-head">4 · Síntesis Verificada</p><p class="tip-body">Redacta la respuesta citando archivos reales y un verificador contrasta cifras y atribuciones (PAC vs autoridad vs titular) antes de mostrarla.</p></div>
     </div>
   </div>
 </div>
