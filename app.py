@@ -418,29 +418,6 @@ html, body, [class*="css"], button, input, select, textarea {
     padding: 0;
     box-shadow: none;
 }
-/* Pregunta completa bajo el dropdown (respaldo legible cuando el campo está cerrado) */
-.preset-full-q {
-    font-size: 12px;
-    line-height: 1.5;
-    color: #1f2937;
-    background: #f8fafc;
-    border: 1px solid #e2e8f0;
-    border-left: 3px solid #2563eb;
-    border-radius: 8px;
-    padding: 8px 11px;
-    margin: 2px 0 10px 0;
-    white-space: normal;
-    word-break: break-word;
-}
-.preset-full-q-label {
-    display: block;
-    font-size: 9.5px;
-    font-weight: 800;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-    color: #2563eb;
-    margin-bottom: 3px;
-}
 /* Dropdown abierto: salto de línea en opciones largas (React Aria 1.59+ y BaseWeb 1.50) */
 [role="listbox"],
 [data-testid="stSelectboxVirtualDropdown"] {
@@ -1689,10 +1666,6 @@ with tab_rag:
                 key=f"preset_select_{profile_idx}",
                 disabled=memory_exhausted,
                 label_visibility="collapsed",
-            )
-            st.markdown(
-                f'<div class="preset-full-q"><span class="preset-full-q-label">Pregunta completa</span>{html.escape(selected_q or "")}</div>',
-                unsafe_allow_html=True,
             )
             preset_clicked = st.button(
                 "Paso 2 · Ejecutar consulta seleccionada",
