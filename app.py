@@ -87,23 +87,23 @@ personas: List[Dict[str, Any]] = [
         "role": "Auditoría de alertas previas",
         "preguntas": [
             {
-                "t": "Drenaje ácido, metales pesados y sanciones", "q": "¿Existían alertas previas, problemas de neutralización y cargos sancionatorios por drenaje ácido, aumento de metales pesados (cobre, hierro, manganeso, aluminio) o falta de entrega de información en el expediente de Los Bronces Integrado?",
+                "q": "¿Existían alertas previas, problemas de neutralización y cargos sancionatorios por drenaje ácido, aumento de metales pesados (cobre, hierro, manganeso, aluminio) o falta de entrega de información en el expediente de Los Bronces Integrado?",
                 "type": "🔍 Expediente",
             },
             {
-                "t": "Tranques Pérez Caldera: rebalse y colapso", "q": "¿Qué alertas y análisis de riesgo de rebalse, filtraciones o colapso existían sobre los tranques Pérez Caldera I y II en la cuenca del Estero San Francisco dentro del expediente de Los Bronces Integrado?",
+                "q": "¿Qué alertas y análisis de riesgo de rebalse, filtraciones o colapso existían sobre los tranques Pérez Caldera I y II en la cuenca del Estero San Francisco dentro del expediente de Los Bronces Integrado?",
                 "type": "🔍 Expediente",
             },
             {
-                "t": "Planta de neutralización y aguas de deshielo", "q": "¿Qué alertas u observaciones técnicas aparecen en el expediente de Los Bronces Integrado sobre la planta de neutralización, estanques acumuladores, piscinas de agua recuperada y el balance de aguas en época de deshielo?",
+                "q": "¿Qué alertas u observaciones técnicas aparecen en el expediente de Los Bronces Integrado sobre la planta de neutralización, estanques acumuladores, piscinas de agua recuperada y el balance de aguas en época de deshielo?",
                 "type": "🔍 Expediente",
             },
             {
-                "t": "Aguas Andinas: cuencas y bocatomas aguas abajo", "q": "¿Qué observaciones e impugnaciones formuló Aguas Andinas sobre hidrología, hidrogeología y posibles afectaciones hacia las subcuencas y bocatomas aguas abajo en el expediente de Los Bronces Integrado?",
+                "q": "¿Qué observaciones e impugnaciones formuló Aguas Andinas sobre hidrología, hidrogeología y posibles afectaciones hacia las subcuencas y bocatomas aguas abajo en el expediente de Los Bronces Integrado?",
                 "type": "🔍 Expediente",
             },
             {
-                "t": "Contingencia, alarma temprana y fiscalización", "q": "¿Qué alertas, falencias o exigencias sobre planes de contingencia, sistemas de alarma temprana y fiscalización de la SMA y la DGA figuran en el expediente de Los Bronces Integrado?",
+                "q": "¿Qué alertas, falencias o exigencias sobre planes de contingencia, sistemas de alarma temprana y fiscalización de la SMA y la DGA figuran en el expediente de Los Bronces Integrado?",
                 "type": "🔍 Expediente",
             },
         ],
@@ -113,11 +113,11 @@ personas: List[Dict[str, Any]] = [
         "emoji": "📊",
         "role": "Ingeniería ambiental",
         "preguntas": [
-            {"t": "El Espino: plan de cierre y vida útil", "q": "¿Qué planes de cierre y vida útil estimada se definieron para el proyecto El Espino?", "type": "🔍 Específica"},
-            {"t": "Santo Domingo: monitoreo de calidad del agua", "q": "¿Cuáles son los compromisos y exigencias de monitoreo de calidad del agua para el proyecto Santo Domingo?", "type": "🔍 Específica"},
-            {"t": "Blanco y Negro: medición de ruido en obras", "q": "¿Qué variables metodológicas se utilizaron para medir el ruido en la fase de construcción de Blanco y Negro?", "type": "🔍 Específica"},
-            {"t": "El Espino: monitoreo de fauna (aves)", "q": "¿Qué planes de monitoreo de fauna silvestre (especialmente aves) tiene el proyecto El Espino?", "type": "🔍 Específica"},
-            {"t": "Portafolio: principales motivos de rechazo", "q": "¿Cuáles son los principales motivos de rechazo ambiental identificados en el portafolio minero del SEIA?", "type": "📊 Global"},
+            {"q": "¿Qué planes de cierre y vida útil estimada se definieron para el proyecto El Espino?", "type": "🔍 Específica"},
+            {"q": "¿Cuáles son los compromisos y exigencias de monitoreo de calidad del agua para el proyecto Santo Domingo?", "type": "🔍 Específica"},
+            {"q": "¿Qué variables metodológicas se utilizaron para medir el ruido en la fase de construcción de Blanco y Negro?", "type": "🔍 Específica"},
+            {"q": "¿Qué planes de monitoreo de fauna silvestre (especialmente aves) tiene el proyecto El Espino?", "type": "🔍 Específica"},
+            {"q": "¿Cuáles son los principales motivos de rechazo ambiental identificados en el portafolio minero del SEIA?", "type": "📊 Global"},
         ],
     },
     {
@@ -125,11 +125,11 @@ personas: List[Dict[str, Any]] = [
         "emoji": "⛏️",
         "role": "Factibilidad",
         "preguntas": [
-            {"t": "Los Bronces: no afectación de glaciares", "q": "¿Cómo se justificó la no afectación de glaciares en la evaluación de Los Bronces Integrado?", "type": "🔍 Específica"},
-            {"t": "Salares Norte: monitoreo participativo", "q": "¿Cuáles son los compromisos voluntarios asociados al monitoreo participativo en Salares Norte?", "type": "🔍 Específica"},
-            {"t": "Atacama: aprobados con mayor inversión", "q": "¿Cuáles son los proyectos mineros con mayor inversión aprobados en la Región de Atacama?", "type": "📊 Global"},
-            {"t": "Inversión total y proyectos con desaladora", "q": "¿Cuánto es la inversión total del portafolio y qué proyectos contemplan una planta desaladora?", "type": "🧩 Compuesta"},
-            {"t": "Antofagasta: cobre con mayor inversión", "q": "¿Qué proyectos de explotación de cobre lideran la inversión en la Región de Antofagasta?", "type": "🧩 Compuesta"},
+            {"q": "¿Cómo se justificó la no afectación de glaciares en la evaluación de Los Bronces Integrado?", "type": "🔍 Específica"},
+            {"q": "¿Cuáles son los compromisos voluntarios asociados al monitoreo participativo en Salares Norte?", "type": "🔍 Específica"},
+            {"q": "¿Cuáles son los proyectos mineros con mayor inversión aprobados en la Región de Atacama?", "type": "📊 Global"},
+            {"q": "¿Cuánto es la inversión total del portafolio y qué proyectos contemplan una planta desaladora?", "type": "🧩 Compuesta"},
+            {"q": "¿Qué proyectos de explotación de cobre lideran la inversión en la Región de Antofagasta?", "type": "🧩 Compuesta"},
         ],
     },
     {
@@ -137,11 +137,11 @@ personas: List[Dict[str, Any]] = [
         "emoji": "⚖️",
         "role": "Litigación",
         "preguntas": [
-            {"t": "Fénix Gold: fundamentos del rechazo", "q": "¿Cuáles fueron los fundamentos jurídicos del SEA para rechazar el proyecto Fénix Gold?", "type": "🔍 Específica"},
-            {"t": "Dominga: fallas procedimentales reclamadas", "q": "¿Qué fallas procedimentales se reclamaron con mayor frecuencia en la reclamación de Dominga?", "type": "🔍 Específica"},
-            {"t": "Rechazados o desistidos y sus argumentos", "q": "¿Qué proyectos del portafolio fueron calificados como Rechazados o Desistidos y bajo qué argumentos?", "type": "📊 Global"},
-            {"t": "Proyectos con Consulta Indígena (C169)", "q": "¿Qué proporción de proyectos del portafolio requirieron Consulta Indígena (Convenio 169)?", "type": "📊 Global"},
-            {"t": "Comunas con más proyectos y titulares", "q": "¿Qué comunas registran mayor concentración de proyectos y cuáles son sus titulares?", "type": "📊 Global"},
+            {"q": "¿Cuáles fueron los fundamentos jurídicos del SEA para rechazar el proyecto Fénix Gold?", "type": "🔍 Específica"},
+            {"q": "¿Qué fallas procedimentales se reclamaron con mayor frecuencia en la reclamación de Dominga?", "type": "🔍 Específica"},
+            {"q": "¿Qué proyectos del portafolio fueron calificados como Rechazados o Desistidos y bajo qué argumentos?", "type": "📊 Global"},
+            {"q": "¿Qué proporción de proyectos del portafolio requirieron Consulta Indígena (Convenio 169)?", "type": "📊 Global"},
+            {"q": "¿Qué comunas registran mayor concentración de proyectos y cuáles son sus titulares?", "type": "📊 Global"},
         ],
     },
     {
@@ -149,9 +149,9 @@ personas: List[Dict[str, Any]] = [
         "emoji": "🌱",
         "role": "Incidencia",
         "preguntas": [
-            {"t": "Salar de Atacama: agua y comunidades", "q": "¿Cómo afecta la extracción hídrica a las comunidades del Salar de Atacama en los proyectos aprobados?", "type": "🔍 Específica"},
-            {"t": "Antofagasta: proyectos con Consulta Indígena", "q": "¿Qué proyectos del portafolio han tenido exigencias de Consulta Indígena en la Región de Antofagasta?", "type": "🧩 Compuesta"},
-            {"t": "Santo Domingo: inversión y agua de mar", "q": "¿Cuánto es la inversión de Santo Domingo y cuáles son sus compromisos de monitoreo de agua de mar?", "type": "🧩 Compuesta"},
+            {"q": "¿Cómo afecta la extracción hídrica a las comunidades del Salar de Atacama en los proyectos aprobados?", "type": "🔍 Específica"},
+            {"q": "¿Qué proyectos del portafolio han tenido exigencias de Consulta Indígena en la Región de Antofagasta?", "type": "🧩 Compuesta"},
+            {"q": "¿Cuánto es la inversión de Santo Domingo y cuáles son sus compromisos de monitoreo de agua de mar?", "type": "🧩 Compuesta"},
         ],
     },
 ]
@@ -418,7 +418,7 @@ html, body, [class*="css"], button, input, select, textarea {
     padding: 0;
     box-shadow: none;
 }
-/* Pregunta completa bajo el dropdown (el dropdown muestra títulos cortos, sin recorte) */
+/* Pregunta completa bajo el dropdown (respaldo legible cuando el campo está cerrado) */
 .preset-full-q {
     font-size: 12px;
     line-height: 1.5;
@@ -440,6 +440,66 @@ html, body, [class*="css"], button, input, select, textarea {
     text-transform: uppercase;
     color: #2563eb;
     margin-bottom: 3px;
+}
+/* Dropdown abierto: salto de línea en opciones largas (React Aria 1.59+ y BaseWeb 1.50) */
+[role="listbox"],
+[data-testid="stSelectboxVirtualDropdown"] {
+    max-height: 460px !important;
+    overflow-y: auto !important;
+    overflow-x: hidden !important;
+}
+[role="listbox"] > div:not([role="option"]),
+[role="listbox"] > div:not([role="option"]) > div:not([role="option"]),
+[role="listbox"] [role="presentation"],
+[data-testid="stSelectboxVirtualDropdown"] > div,
+[data-testid="stSelectboxVirtualDropdown"] > div > div {
+    position: static !important;
+    top: auto !important;
+    left: auto !important;
+    transform: none !important;
+    height: auto !important;
+    max-height: none !important;
+    overflow: visible !important;
+}
+[role="listbox"] [role="option"],
+[data-testid="stSelectboxVirtualDropdown"] [role="option"] {
+    position: static !important;
+    top: auto !important;
+    left: auto !important;
+    transform: none !important;
+    height: auto !important;
+    min-height: 36px !important;
+    max-height: none !important;
+    white-space: normal !important;
+    overflow: visible !important;
+    text-overflow: unset !important;
+    overflow-wrap: break-word !important;
+    word-break: break-word !important;
+    line-height: 1.42 !important;
+    padding: 8px 12px !important;
+    align-items: flex-start !important;
+    border-bottom: 1px solid #f1f5f9 !important;
+}
+[role="listbox"] [role="option"] div,
+[role="listbox"] [role="option"] span,
+[role="listbox"] [role="option"] p,
+[data-testid="stSelectboxVirtualDropdown"] [role="option"] div,
+[data-testid="stSelectboxVirtualDropdown"] [role="option"] span,
+[data-testid="stSelectboxVirtualDropdown"] [role="option"] p {
+    display: block !important;
+    position: static !important;
+    flex: 1 1 auto !important;
+    width: auto !important;
+    min-width: 0 !important;
+    max-width: 100% !important;
+    height: auto !important;
+    max-height: none !important;
+    white-space: normal !important;
+    overflow: visible !important;
+    text-overflow: unset !important;
+    overflow-wrap: break-word !important;
+    word-break: break-word !important;
+    line-height: 1.42 !important;
 }
 
 /* Flujo RAG SVG con flechas y lazos de retroalimentación */
@@ -1621,13 +1681,11 @@ with tab_rag:
                 p for p in personas if f"{p['emoji']} {p['nombre']}" == active_profile_label
             )
             profile_questions = [item["q"] for item in active_persona["preguntas"]]
-            short_titles = {item["q"]: item.get("t") or item["q"] for item in active_persona["preguntas"]}
             profile_idx = profile_options.index(active_profile_label)
             selected_q = st.selectbox(
                 label="Preguntas del perfil seleccionado",
                 options=profile_questions,
                 index=0,
-                format_func=lambda q: short_titles.get(q, q),
                 key=f"preset_select_{profile_idx}",
                 disabled=memory_exhausted,
                 label_visibility="collapsed",
