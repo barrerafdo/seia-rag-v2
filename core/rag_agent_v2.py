@@ -2,12 +2,13 @@
 
 from __future__ import annotations
 
+import math
 import re
 import time
 import unicodedata
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
-from typing import Any, Dict, List, Literal, Optional, Tuple
+from typing import Any, Callable, Dict, List, Literal, Optional, Tuple
 
 import lancedb
 import pyarrow.compute as pc
@@ -81,6 +82,147 @@ def _needs_expediente_feedback(answer: str) -> bool:
     return any(phrase in norm for phrase in GLOBAL_GAP_PHRASES)
 
 
+_SPANISH_STOPWORDS = {
+    "para", "como", "cual", "cuales", "sobre", "desde", "hasta", "entre", "donde",
+    "cuando", "quien", "quienes", "este", "esta", "estos", "estas", "tiene", "tienen",
+    "hubo", "existe", "existen", "existian", "proyecto", "proyectos", "expediente",
+    "expedientes", "documento", "documentos", "chile", "seia", "todos", "todas",
+}
+
+
+def _clean_document_name(raw_name: Any) -> str:
+    """Limpia nombres oficiales de archivo_origen (corrige mojibake UTF-8/Latin-1, saltos y .txt)."""
+    s = str(raw_name or "").strip()
+    if not s or s.lower() == "null":
+        return "Documento oficial SEIA"
+    if "Ã" in s or "Â" in s:
+        try:
+            s = s.encode("latin-1").decode("utf-8")
+        except Exception:
+            pass
+    s = s.replace("\r", " ").replace("\n", " ").replace("y_o", "y/o")
+    s = re.sub(r"\s+", " ", s).strip()
+    if s.lower().endswith(".txt"):
+        s = s[:-4].strip()
+    s = s.rstrip(".").strip()
+    return s or "Documento oficial SEIA"
+
+
+def _format_regulatory_meta(item: Dict[str, Any]) -> Tuple[str, str]:
+    """Formatea (etiqueta_rca, etiqueta_estado) a partir de metadatos oficiales de LanceDB."""
+    raw_num = str(item.get("numero_rca") or "").strip()
+    invalid_vals = {"", "null", "none", "no especificado", "s/n", "n/a"}
+    rca_label = ""
+    if raw_num.lower() not in invalid_vals:
+        raw_date = str(item.get("fecha_rca") or "").strip()
+        ym = re.search(r"\b((?:19|20)\d{2})\b", raw_date)
+        year = ym.group(1) if ym else ""
+        if year and year not in raw_num:
+            rca_label = f"RCA N° {raw_num} ({year})"
+        else:
+            rca_label = f"RCA N° {raw_num}"
+
+    raw_est = str(item.get("estado") or "").strip()
+    estado_label = "" if raw_est.lower() in invalid_vals else raw_est
+    return rca_label, estado_label
+
+
+def _clean_snippet(raw_text: Any, max_chars: int = 460) -> str:
+    """Normaliza espacios del fragmento original y recorta en límite de palabra."""
+    txt = re.sub(r"\s+", " ", str(raw_text or "")).strip()
+    if len(txt) <= max_chars:
+        return txt
+    cut = txt[:max_chars].rsplit(" ", 1)[0].strip()
+    return (cut or txt[:max_chars]) + "…"
+
+
+def _rrf_fuse(
+    vec_results: List[Dict[str, Any]],
+    lex_results: List[Dict[str, Any]],
+    limit: int,
+    k: int = 60,
+) -> List[Dict[str, Any]]:
+    """Reciprocal Rank Fusion (RRF) entre búsqueda vectorial exacta y búsqueda léxica BM25."""
+    scores: Dict[Tuple[str, int, str], float] = {}
+    items_by_key: Dict[Tuple[str, int, str], Dict[str, Any]] = {}
+    first_rank: Dict[Tuple[str, int, str], int] = {}
+
+    def _row_key(row: Dict[str, Any], fallback_idx: int) -> Tuple[str, int, str]:
+        return (
+            str(row.get("archivo_origen") or ""),
+            int(row.get("chunk_index", fallback_idx)),
+            str(row.get("proyecto") or ""),
+        )
+
+    for rank, row in enumerate(vec_results):
+        key = _row_key(row, rank)
+        scores[key] = scores.get(key, 0.0) + 1.0 / (k + rank + 1)
+        if key not in items_by_key:
+            items_by_key[key] = row
+            first_rank[key] = rank
+
+    for rank, row in enumerate(lex_results):
+        key = _row_key(row, 100000 + rank)
+        scores[key] = scores.get(key, 0.0) + 1.0 / (k + rank + 1)
+        if key not in items_by_key:
+            items_by_key[key] = row
+            first_rank[key] = len(vec_results) + rank
+
+    ordered_keys = sorted(
+        scores.keys(),
+        key=lambda ky: (-scores[ky], first_rank[ky]),
+    )
+    return [items_by_key[ky] for ky in ordered_keys[:limit]]
+
+
+def _lexical_rank_candidates(
+    query_text: str,
+    candidates: List[Dict[str, Any]],
+) -> List[Dict[str, Any]]:
+    """Ranking léxico tipo BM25 (IDF + términos exactos/códigos) cuando no hay índice FTS en disco."""
+    if not candidates:
+        return []
+    q_norm = _strip_accents(query_text)
+    raw_tokens = re.findall(r"[a-z0-9]+", q_norm)
+    tokens = []
+    for tok in raw_tokens:
+        if tok in _SPANISH_STOPWORDS:
+            continue
+        if len(tok) >= 3 or any(ch.isdigit() for ch in tok):
+            if tok not in tokens:
+                tokens.append(tok)
+    if not tokens:
+        return []
+
+    n_docs = len(candidates)
+    doc_texts = [
+        _strip_accents(f"{c.get('archivo_origen', '')} {c.get('numero_rca', '')} {c.get('text', '')}")
+        for c in candidates
+    ]
+    df_map = {
+        tok: sum(1 for dt in doc_texts if tok in dt)
+        for tok in tokens
+    }
+
+    scored: List[Tuple[float, int, Dict[str, Any]]] = []
+    for idx, (cand, dt) in enumerate(zip(candidates, doc_texts)):
+        score = 0.0
+        for tok in tokens:
+            df = df_map[tok]
+            if df == 0 or tok not in dt:
+                continue
+            tf = dt.count(tok)
+            idf = math.log(1.0 + (n_docs - df + 0.5) / (df + 0.5))
+            tf_norm = (tf * 2.2) / (tf + 1.2)
+            code_boost = 1.5 if any(ch.isdigit() for ch in tok) else 1.0
+            score += idf * tf_norm * code_boost
+        if score > 0:
+            scored.append((score, idx, cand))
+
+    scored.sort(key=lambda x: (-x[0], x[1]))
+    return [item[2] for item in scored]
+
+
 # ── Esquemas Pydantic ────────────────────────────────────────────────────
 
 class GuardrailDecision(BaseModel):
@@ -115,6 +257,12 @@ class VerificationResult(BaseModel):
     verified_answer: str
 
 
+class GlobalQueryResult(BaseModel):
+    answer: str
+    needs_document_lookup: bool
+    follow_up_query: Optional[str] = None
+
+
 # ── Agente Principal ─────────────────────────────────────────────────────
 
 class SEIARAGAgentV2:
@@ -132,6 +280,7 @@ class SEIARAGAgentV2:
         self,
         db_dir: Optional[Path] = None,
         golden_doc_path: Optional[Path] = None,
+        auto_build_fts: bool = True,
     ):
         self.db_dir = Path(db_dir) if db_dir else DEFAULT_DB_DIR
         self.golden_doc_path = Path(golden_doc_path) if golden_doc_path else DEFAULT_GOLDEN_DOC_PATH
@@ -168,6 +317,37 @@ class SEIARAGAgentV2:
                 if r and str(r).strip().lower() != "null"
             }
         )
+        del arrow_meta
+
+        self._fts_ready: bool = False
+        self._init_fts_index(auto_build=auto_build_fts)
+
+    def _init_fts_index(self, auto_build: bool = True) -> None:
+        """Verifica o crea el índice FTS BM25 en español (sin escribir sobre symlinks externos)."""
+        try:
+            indices = self.tbl.list_indices()
+            if any("text" in str(idx).lower() for idx in indices):
+                self._fts_ready = True
+                return
+        except Exception:
+            pass
+
+        if not auto_build or self.db_dir.is_symlink():
+            return
+
+        try:
+            self.tbl.create_fts_index(
+                "text",
+                use_tantivy=False,
+                language="Spanish",
+                ascii_folding=True,
+                writer_heap_size=64 * 1024 * 1024,
+                replace=True,
+            )
+            self._fts_ready = True
+        except Exception as e:
+            print(f"Aviso: no se pudo inicializar índice FTS nativo ({e}); usando fusión léxica en memoria.")
+            self._fts_ready = False
 
     def get_project_names(self) -> List[str]:
         return list(self._project_names)
@@ -391,20 +571,39 @@ CONSULTA DEL USUARIO: '{user_query}'"""
             where_clause = fallback_where
             filter_used = fallback_where
 
+        pool_k = limit_search * 2
+        effective_where = where_clause
+
         try:
             if where_clause:
-                results = self.tbl.search(query_embedding).where(where_clause).limit(limit_search).to_list()
-                if len(results) < 3:
-                    results = self.tbl.search(query_embedding).limit(limit_search).to_list()
+                vec_results = self.tbl.search(query_embedding).where(where_clause).limit(pool_k).to_list()
+                if len(vec_results) < 3:
+                    vec_results = self.tbl.search(query_embedding).limit(pool_k).to_list()
                     filter_used = f"{where_clause} -> fallback_unfiltered"
+                    effective_where = None
             else:
-                results = self.tbl.search(query_embedding).limit(limit_search).to_list()
+                vec_results = self.tbl.search(query_embedding).limit(pool_k).to_list()
         except Exception:
-            results = self.tbl.search(query_embedding).limit(limit_search).to_list()
+            vec_results = self.tbl.search(query_embedding).limit(pool_k).to_list()
             filter_used = "fallback_unfiltered"
+            effective_where = None
 
-        if not results:
+        if not vec_results:
             return "No se encontraron fragmentos relevantes en los expedientes para responder la pregunta.", [], filter_used
+
+        fts_results: List[Dict[str, Any]] = []
+        if self._fts_ready:
+            try:
+                fts_q = self.tbl.search(query_text, query_type="fts")
+                if effective_where:
+                    fts_q = fts_q.where(effective_where)
+                fts_results = fts_q.limit(pool_k).to_list()
+            except Exception:
+                fts_results = []
+        if not fts_results:
+            fts_results = _lexical_rank_candidates(query_text, vec_results)
+
+        results = _rrf_fuse(vec_results, fts_results, limit=limit_search)
 
         if is_list_query:
             selected_results = results[:12]
@@ -413,8 +612,9 @@ CONSULTA DEL USUARIO: '{user_query}'"""
             if len(results) > 6:
                 rerank_prompt = f"Analiza los siguientes {len(results)} fragmentos recuperados para responder: '{query_text}'.\n\n"
                 for idx, item in enumerate(results):
+                    clean_doc = _clean_document_name(item.get("archivo_origen", ""))
                     rerank_prompt += f"--- FRAGMENTO INDICE {idx} ---\n"
-                    rerank_prompt += f"Proyecto: {item['proyecto']} | Documento: {item.get('archivo_origen', '')} | Texto: {item['text'][:450]}...\n\n"
+                    rerank_prompt += f"Proyecto: {item['proyecto']} | Documento: {clean_doc} | Texto: {item['text'][:450]}...\n\n"
                 rerank_prompt += (
                     "Selecciona los índices de los fragmentos que aporten información útil, directa y no redundante "
                     "(entre 2 y 6 fragmentos). Excluye fragmentos redundantes o irrelevantes."
@@ -439,21 +639,35 @@ CONSULTA DEL USUARIO: '{user_query}'"""
         context_parts = []
         sources = []
         for item in selected_results:
-            fn = item.get("archivo_origen", "Expediente")
-            if fn.endswith(".txt"):
-                fn = fn[:-4]
+            fn = _clean_document_name(item.get("archivo_origen", "Documento oficial SEIA"))
+            rca_lbl, est_lbl = _format_regulatory_meta(item)
+            proj_lbl = str(item.get("proyecto") or "").strip()
+            emp_lbl = str(item.get("empresa") or "Titular").strip()
+            raw_reg = str(item.get("region") or "").strip()
+            reg_lbl = "" if raw_reg.lower() in {"", "null", "none", "no especificado"} else raw_reg
+            sec_parts = [p for p in (rca_lbl, est_lbl) if p]
+            seccion_lbl = " · ".join(sec_parts) if sec_parts else (reg_lbl or "Documento oficial")
+
             context_header = (
-                f"[Proyecto: {item['proyecto']} | Titular: {item['empresa']} | Región: {item['region']} | "
-                f"Calificación: {item['estado']} | RCA N°: {item['numero_rca']} ({item['fecha_rca']}) | "
+                f"[Proyecto: {proj_lbl} | Titular: {emp_lbl} | Región: {reg_lbl or 'N/A'} | "
+                f"Calificación: {est_lbl or 'N/A'} | {rca_lbl or 'RCA S/N'} | "
                 f"Documento: {fn}]\n"
             )
-            context_parts.append(f"{context_header}Texto del Expediente:\n{item['text']}")
+            context_parts.append(f"{context_header}Texto del Documento:\n{item['text']}")
 
             sources.append({
-                "doc": f"{fn} — {item['proyecto']}",
-                "proyecto": item.get("empresa", "Titular"),
-                "seccion": f"Parte {item.get('chunk_index', 0) + 1}",
-                "score": f"{1.0 - item.get('_distance', 0.0):.2f}",
+                "doc": f"{fn} — {proj_lbl}" if proj_lbl else fn,
+                "doc_title": fn,
+                "proyecto_nombre": proj_lbl,
+                "titular": emp_lbl,
+                "proyecto": emp_lbl,
+                "rca": rca_lbl,
+                "estado": est_lbl,
+                "region": reg_lbl,
+                "seccion": seccion_lbl,
+                "snippet": _clean_snippet(item.get("text", ""), 460),
+                "chunk_id": int(item.get("chunk_index", 0)),
+                "score": f"{1.0 - float(item.get('_distance', 0.0) or 0.0):.2f}",
             })
 
         context_str = "\n\n---\n\n".join(context_parts)
@@ -507,6 +721,56 @@ CONSULTA DEL USUARIO: '{user_query}'"""
         except Exception as e:
             return f"Error ejecutando consulta global: {e}"
 
+    def execute_global_query_structured(
+        self,
+        query_text: str,
+        history_context: str = "",
+    ) -> GlobalQueryResult:
+        """Responde desde el Reporte Consolidado y decide estructuradamente si requiere apoyo documental."""
+        system_prompt = (
+            "Eres el Agente de Portafolio Global del SEIA Chile.\n"
+            "Responde basándote estrictamente en el Reporte Consolidado del Portafolio (91 megaproyectos).\n"
+            "REGLAS:\n"
+            "1. En 'answer' entrega la respuesta con cifras exactas, tablas y regiones disponibles sin inventar datos.\n"
+            "2. Marca 'needs_document_lookup'=True SOLO si el Reporte Consolidado carece del detalle técnico o documental "
+            "específico necesario para responder completamente la pregunta.\n"
+            "3. Si 'needs_document_lookup'=True, escribe en 'follow_up_query' la consulta puntual para buscar en los "
+            "documentos oficiales (conservando siempre el nombre del proyecto o región).\n"
+            "4. Si el Reporte Consolidado ya responde la pregunta de forma completa, marca 'needs_document_lookup'=False.\n"
+            "5. No menciones términos internos como 'Documento Dorado', 'RAG', 'chunks' ni 'LanceDB'."
+        )
+        history_section = f"HISTORIAL RECIENTE:\n{history_context}\n\n" if history_context else ""
+        user_prompt = (
+            f"{history_section}REPORTE CONSOLIDADO DEL PORTAFOLIO:\n{self.golden_doc_content}\n\n"
+            f"PREGUNTA GLOBAL:\n{query_text}"
+        )
+        try:
+            comp = self.client.beta.chat.completions.parse(
+                model="gpt-4o-mini",
+                temperature=0,
+                messages=[
+                    {"role": "system", "content": system_prompt},
+                    {"role": "user", "content": user_prompt},
+                ],
+                response_format=GlobalQueryResult,
+            )
+            parsed = comp.choices[0].message.parsed
+            ans = (parsed.answer or "").strip()
+            fq = (parsed.follow_up_query or "").strip() or query_text
+            return GlobalQueryResult(
+                answer=ans,
+                needs_document_lookup=bool(parsed.needs_document_lookup),
+                follow_up_query=fq if parsed.needs_document_lookup else None,
+            )
+        except Exception:
+            ans = self.execute_global_query(query_text, history_context=history_context)
+            needs_fb = _needs_expediente_feedback(ans)
+            return GlobalQueryResult(
+                answer=ans,
+                needs_document_lookup=needs_fb,
+                follow_up_query=query_text if needs_fb else None,
+            )
+
     def execute_sub_query(
         self,
         sub_query: SubQueryV2,
@@ -519,6 +783,8 @@ CONSULTA DEL USUARIO: '{user_query}'"""
         start_time = time.time()
         sources: List[Dict] = []
         filter_used: Optional[str] = None
+        needs_doc_lookup = False
+        follow_up_q: Optional[str] = None
 
         if sub_query.category == "fuera_de_tema":
             agent_name = "Guardrail"
@@ -527,7 +793,10 @@ CONSULTA DEL USUARIO: '{user_query}'"""
             )
         elif sub_query.category == "global":
             agent_name = "ReporteConsolidado"
-            answer = self.execute_global_query(sub_query.query, history_context=history_context)
+            glb_res = self.execute_global_query_structured(sub_query.query, history_context=history_context)
+            answer = glb_res.answer
+            needs_doc_lookup = glb_res.needs_document_lookup
+            follow_up_q = glb_res.follow_up_query
         else:
             agent_name = "Expedientes"
             answer, sources, filter_used = self.execute_specific_query_with_sources(
@@ -546,6 +815,8 @@ CONSULTA DEL USUARIO: '{user_query}'"""
             "sources": sources,
             "filter_used": filter_used,
             "feedback_from": feedback_from,
+            "needs_document_lookup": needs_doc_lookup,
+            "follow_up_query": follow_up_q,
             "blocked": False,
             "time_seconds": elapsed,
         }
@@ -640,9 +911,18 @@ CONSULTA DEL USUARIO: '{user_query}'"""
                 "time_seconds": round(time.time() - t0, 3),
             }
 
-        evidence_text = "\n\n".join(
-            f"[{r['agent']}] {r['answer'][:1800]}" for r in sub_results if r.get("answer")
-        )
+        evidence_blocks: List[str] = []
+        for r in sub_results:
+            if r.get("answer"):
+                evidence_blocks.append(f"[{r['agent']}] {r['answer'][:1400]}")
+            for src in (r.get("sources") or [])[:4]:
+                snip = str(src.get("snippet") or "").strip()
+                if snip:
+                    rca_part = f" ({src['rca']})" if src.get("rca") else ""
+                    evidence_blocks.append(
+                        f"[Extracto oficial — {src.get('doc', 'Documento')}{rca_part}]: {snip}"
+                    )
+        evidence_text = "\n\n".join(evidence_blocks)
         if not evidence_text:
             return cleaned_draft, {
                 "agent": "Verificador",
@@ -712,14 +992,23 @@ CONSULTA DEL USUARIO: '{user_query}'"""
         self,
         user_query: str,
         chat_history: Optional[List[Dict]] = None,
+        status_callback: Optional[Callable[[str], None]] = None,
     ) -> Tuple[str, List[Dict[str, Any]]]:
         """
         Punto de entrada principal de SEIA RAG V2.
         Retorna (respuesta_final, lista_de_pasos_trazables).
         """
+        def _emit(msg: str) -> None:
+            if status_callback is not None:
+                try:
+                    status_callback(msg)
+                except Exception:
+                    pass
+
         history_context = self._format_history(chat_history)
 
         # 0. Guardrails dinámicos + contextualización con memoria (5 preguntas)
+        _emit("🛡️ Validando ámbito minero y contexto conversacional...")
         t_guard = time.time()
         decision = self.validate_and_contextualize(user_query, chat_history=chat_history)
         guard_elapsed = round(time.time() - t_guard, 3)
@@ -753,6 +1042,7 @@ CONSULTA DEL USUARIO: '{user_query}'"""
         effective_query = decision.standalone_query.strip() or user_query
 
         # 1. Descomposición y enrutamiento entre Expedientes y Reporte Consolidado
+        _emit("🧭 Orquestador: planificando ruta y sub-consultas...")
         decomposed = self.decompose_query(effective_query)
 
         if any(sq.category == "fuera_de_tema" for sq in decomposed.sub_queries):
@@ -772,6 +1062,15 @@ CONSULTA DEL USUARIO: '{user_query}'"""
                 "blocked": True,
                 "time_seconds": guard_elapsed,
             }]
+
+        n_doc_sq = sum(1 for sq in decomposed.sub_queries if sq.category == "especifico")
+        n_glb_sq = sum(1 for sq in decomposed.sub_queries if sq.category == "global")
+        if n_doc_sq and n_glb_sq:
+            _emit(f"🔎 Ejecutando {n_doc_sq} búsqueda(s) híbrida(s) (Vector + BM25 + RankGPT) y {n_glb_sq} consulta(s) al Portafolio Global...")
+        elif n_doc_sq:
+            _emit(f"🔎 Agente Documental: ejecutando {n_doc_sq} búsqueda(s) híbrida(s) (Vector + BM25 + RankGPT)...")
+        else:
+            _emit("📊 Agente Portafolio Global: consultando métricas consolidadas de los 91 proyectos...")
 
         # Si todas las sub-consultas son específicas, heredar el filtro de proyecto de la consulta padre como respaldo
         all_specific = all(sq.category == "especifico" for sq in decomposed.sub_queries)
@@ -796,13 +1095,15 @@ CONSULTA DEL USUARIO: '{user_query}'"""
             ]
             sub_results = [f.result() for f in futures]
 
-        # 3. Retroalimentación automática: Reporte Consolidado → Expedientes
+        # 3. Retroalimentación estructurada: Reporte Consolidado → Expedientes
         feedback_queries = [
-            r["query"]
+            str(r.get("follow_up_query") or r["query"]).strip()
             for r in sub_results
-            if r["agent"] == "ReporteConsolidado" and _needs_expediente_feedback(r["answer"])
+            if r["agent"] == "ReporteConsolidado"
+            and bool(r.get("needs_document_lookup", _needs_expediente_feedback(r["answer"])))
         ]
         if feedback_queries:
+            _emit(f"↩ Portafolio Global solicitó {len(feedback_queries)} búsqueda(s) complementaria(s) al Agente Documental...")
             with ThreadPoolExecutor(max_workers=2) as executor:
                 fb_futures = [
                     executor.submit(
@@ -816,7 +1117,9 @@ CONSULTA DEL USUARIO: '{user_query}'"""
                 ]
                 sub_results.extend(f.result() for f in fb_futures)
 
-        # 4. Síntesis y lazo de verificación contra evidencia
+        # 4. Síntesis y auditoría QA en consultas multi-rama
+        if len(sub_results) > 1:
+            _emit(f"✍️ Sintetizando {len(sub_results)} ramas con gpt-4o y auditando con Agente QA...")
         draft_answer = self.synthesize_answers(
             original_query=effective_query,
             sub_results=sub_results,

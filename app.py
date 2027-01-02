@@ -22,7 +22,7 @@ from core.rag_agent_v2 import MAX_HISTORY_TURNS, SEIARAGAgentV2
 DATA_DIR = APP_DIR / "data"
 DB_DIR = DATA_DIR / "lancedb_data"
 GOLDEN_DOC_PATH = DATA_DIR / "Documento_Dorado_SEIA.md"
-AGENT_VERSION = "v2-rag-feedback"
+AGENT_VERSION = "v2-hybrid-citations"
 
 st.set_page_config(
     page_title="RAG Agéntico — Análisis de Documentos Ambientales (Minería Chile)",
@@ -413,16 +413,43 @@ html, body, [class*="css"], button, input, select, textarea {
     font-size: 10px; font-weight: 700; color: #6b7280;
     text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 6px;
 }
-.source-cards { max-height: 185px; overflow-y: auto; padding-right: 4px; }
+.source-cards { max-height: 260px; overflow-y: auto; padding-right: 4px; }
 .source-card {
-    padding: 8px 12px; border-radius: 10px; background: #f8fafc;
+    padding: 9px 12px; border-radius: 10px; background: #f8fafc;
     border: 1px solid #e2e8f0; margin-bottom: 6px;
+    transition: border-color 0.15s ease, background 0.15s ease;
 }
-.source-doc { font-size: 11px; font-weight: 700; color: #1e3a8a; margin: 0; }
-.source-meta { font-size: 9.5px; color: #475569; margin: 2px 0 0 0; }
-.source-score {
-    font-size: 9.5px; font-weight: 600; color: #64748b; background: #f1f5f9;
-    padding: 2px 6px; border-radius: 4px; white-space: nowrap;
+details.source-card { padding: 0; }
+details.source-card:hover { border-color: #bfdbfe; }
+details.source-card[open] { background: #ffffff; border-color: #93c5fd; box-shadow: 0 2px 6px rgba(37,99,235,0.08); }
+summary.source-summary {
+    list-style: none; cursor: pointer; padding: 9px 12px;
+    display: flex; justify-content: space-between; align-items: center; gap: 8px;
+}
+summary.source-summary::-webkit-details-marker { display: none; }
+.source-doc { font-size: 11px; font-weight: 700; color: #1e3a8a; margin: 0; line-height: 1.35; }
+.source-proj { font-weight: 600; color: #334155; }
+.source-meta { font-size: 9.5px; color: #475569; margin: 2px 0 0 0; line-height: 1.35; }
+.source-badges { display: flex; align-items: center; gap: 5px; flex-shrink: 0; flex-wrap: wrap; justify-content: flex-end; }
+.source-rca-badge {
+    font-size: 9.5px; font-weight: 700; color: #1e40af; background: #eff6ff;
+    border: 1px solid #bfdbfe; padding: 2px 7px; border-radius: 999px; white-space: nowrap;
+}
+.source-expand-pill {
+    font-size: 9.5px; font-weight: 600; color: #475569; background: #f1f5f9;
+    border: 1px solid #e2e8f0; padding: 2px 7px; border-radius: 999px; white-space: nowrap;
+}
+details.source-card[open] .source-expand-pill {
+    color: #1d4ed8; background: #eff6ff; border-color: #bfdbfe;
+}
+.source-snippet-wrap {
+    padding: 0 12px 10px 12px; border-top: 1px dashed #e2e8f0; margin-top: 2px;
+    display: flex; flex-direction: column; gap: 6px; padding-top: 8px;
+}
+.source-snippet-item {
+    font-size: 10.5px; color: #334155; line-height: 1.55;
+    background: #f8fafc; border-left: 3px solid #2563eb;
+    border-radius: 0 6px 6px 0; padding: 6px 10px; word-break: break-word;
 }
 
 .st-key-presets_card {
@@ -936,7 +963,7 @@ def _svg_node(
 
 
 def _dedupe_sources(raw_sources: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
-    """Deduplica citas por (doc, seccion, proyecto) preservando orden y mayor score numérico."""
+    """Agrupa y deduplica citas por documento oficial (doc, titular/proyecto), conservando hasta 3 extractos."""
     deduped: List[Dict[str, Any]] = []
     index_by_key: Dict[Any, int] = {}
 
@@ -946,21 +973,47 @@ def _dedupe_sources(raw_sources: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
         except (TypeError, ValueError):
             return None
 
+    def _extract_snippets(item: Dict[str, Any]) -> List[str]:
+        out: List[str] = []
+        raw_list = item.get("snippets")
+        if isinstance(raw_list, list):
+            for sn in raw_list:
+                s_clean = str(sn or "").strip()
+                if s_clean and s_clean not in out:
+                    out.append(s_clean)
+        single = str(item.get("snippet") or "").strip()
+        if single and single not in out:
+            out.append(single)
+        return out
+
     for src in raw_sources:
         key = (
             str(src.get("doc") or "").strip(),
-            str(src.get("seccion") or "").strip(),
-            str(src.get("proyecto") or "").strip(),
+            str(src.get("titular") or src.get("proyecto") or "").strip(),
         )
+        incoming_snips = _extract_snippets(src)
         if key not in index_by_key:
             index_by_key[key] = len(deduped)
-            deduped.append(dict(src))
+            entry = dict(src)
+            if incoming_snips:
+                entry["snippets"] = incoming_snips[:3]
+            deduped.append(entry)
         else:
             existing_idx = index_by_key[key]
-            old_sc = _parse_score(deduped[existing_idx].get("score"))
+            existing = deduped[existing_idx]
+            merged_snips = _extract_snippets(existing)
+            for sn in incoming_snips:
+                if sn not in merged_snips and len(merged_snips) < 3:
+                    merged_snips.append(sn)
+            old_sc = _parse_score(existing.get("score"))
             new_sc = _parse_score(src.get("score"))
             if new_sc is not None and (old_sc is None or new_sc > old_sc):
-                deduped[existing_idx] = dict(src)
+                updated = dict(src)
+                if merged_snips:
+                    updated["snippets"] = merged_snips
+                deduped[existing_idx] = updated
+            elif merged_snips:
+                existing["snippets"] = merged_snips
     return deduped
 
 
@@ -1000,7 +1053,7 @@ def _build_pipeline_svg(last_turn: Optional[Dict[str, Any]], memory_used: int) -
         nodes = [
             _svg_node(24, 132, "01", "Guardrails & Memoria", f"Valida ámbito minero y contexto ({MAX_HISTORY_TURNS} turnos)", "Estado: esperando consulta"),
             _svg_node(308, 132, "02", "Orquestador", "Enruta y divide preguntas compuestas en ramas", "Planifica ejecución paralela"),
-            _svg_node(592, 26, "03", "Agente Documental", "Pre-filtro + k=20/25 + RankGPT en 149k fragmentos", "Citas con archivo oficial", badge="RankGPT"),
+            _svg_node(592, 26, "03", "Agente Documental", "Pre-filtro + Híbrido (Vector + BM25) + RankGPT", "Citas con extracto oficial", badge="Híbrido"),
             _svg_node(592, 238, "04", "Agente Portafolio Global", "Consulta métricas agregadas de los 91 proyectos", "Totales, rankings y porcentajes"),
             _svg_node(876, 26, "05", "Síntesis", "Integra ramas y citas en respuesta ejecutiva", "gpt-4o (2+ ramas) · directa (1)", badge="Síntesis"),
             _svg_node(876, 238, "06", "Agente QA", "Audita la síntesis solo en consultas de 2+ ramas", "Limpia jerga en todos los turnos", badge="2+ ramas"),
@@ -1210,7 +1263,7 @@ def _build_pipeline_hotspots(last_turn: Optional[Dict[str, Any]], memory_used: i
     static_notes = [
         f"Memoria activa: {memory_used}/{MAX_HISTORY_TURNS} turnos · catálogo dinámico de 91 proyectos.",
         "Clasifica cada sub-consulta hacia Documental, Portafolio Global o ambos en paralelo.",
-        "149.341 fragmentos en LanceDB · pre-filtro exacto + k=20/25 + RankGPT (2–6 por rama).",
+        "149.341 fragmentos en LanceDB · pre-filtro + Híbrido (Vector + BM25 RRF) + RankGPT.",
         "Resumen consolidado de los 91 megaproyectos (conteos, rankings, inversiones y porcentajes).",
         "Usa gpt-4o cuando integra 2+ ramas; devuelve paso directo con citas en consultas de 1 rama.",
         "En consultas de 2+ ramas audita la síntesis frente a los insumos y limpia jerga interna.",
@@ -1308,10 +1361,11 @@ def _build_pipeline_hotspots(last_turn: Optional[Dict[str, Any]], memory_used: i
                 for ch in ranked_unique[:3]:
                     doc_s = str(ch.get("doc") or "Documento").strip()
                     doc_short = doc_s[:48] + ("…" if len(doc_s) > 48 else "")
-                    sec_s = str(ch.get("seccion") or "").strip()
-                    sc_s = str(ch.get("score") or "N/A").strip()
-                    sec_part = f" · {esc(sec_s)}" if sec_s else ""
-                    li_chunks.append(f'<li>{esc(doc_short)}{sec_part} (sim {esc(sc_s)})</li>')
+                    meta_s = str(ch.get("rca") or ch.get("estado") or ch.get("seccion") or "").strip()
+                    if meta_s.startswith("Parte ") or meta_s.upper() == "N/A":
+                        meta_s = ""
+                    meta_part = f" · {esc(meta_s)}" if meta_s else ""
+                    li_chunks.append(f'<li>{esc(doc_short)}{meta_part}</li>')
                 more_ch = f'<p class="tip-live-text" style="margin-top:3px;color:#94a3b8;">(+{len(ranked_unique) - 3} más)</p>' if len(ranked_unique) > 3 else ""
                 chunks_html = f'<ul class="tip-live-list" style="margin-top:4px;">{"".join(li_chunks)}</ul>{more_ch}'
             live_boxes[2] = _live_box(
@@ -1410,7 +1464,7 @@ def _build_pipeline_hotspots(last_turn: Optional[Dict[str, Any]], memory_used: i
         (
             "51.9298%", "6.9149%", "tip-down", "tip-align-center",
             "03 · Agente Documental",
-            "Aplica pre-filtro exacto por proyecto, región o estado (protegiendo proyectos Interregional), busca en 149.341 fragmentos, aplica RankGPT (2–6 por rama) y adjunta archivo real y tipo de actor (PAC, autoridad o titular).",
+            "Aplica pre-filtro por proyecto, región o estado (protegiendo proyectos Interregional), ejecuta búsqueda híbrida (Vector exacto + BM25 en español con RRF) sobre 149.341 fragmentos, aplica RankGPT y adjunta el documento oficial con su extracto.",
         ),
         (
             "51.9298%", "63.2979%", "tip-up", "tip-align-center",
@@ -1481,9 +1535,9 @@ def _render_pipeline_steps(last_turn: Optional[Dict[str, Any]], memory_used: int
             exp_sources = _dedupe_sources([src for s in exp_steps for src in (s.get("sources") or [])])
             for src in exp_sources[:2]:
                 doc_lbl = html.escape(str(src.get("doc") or "Documento")[:56])
-                sec_lbl = html.escape(str(src.get("seccion") or ""))
-                sc_lbl = html.escape(str(src.get("score") or ""))
-                chips.append(f'<span class="trace-chip"><b>Cita:</b> {doc_lbl} · {sec_lbl} · sim {sc_lbl}</span>')
+                rca_raw = str(src.get("rca") or src.get("estado") or "").strip()
+                rca_chip = f" · {html.escape(rca_raw)}" if rca_raw else ""
+                chips.append(f'<span class="trace-chip"><b>Fuente:</b> {doc_lbl}{rca_chip}</span>')
             ver_step = next((s for s in steps if s.get("agent") == "Verificador"), None)
             if ver_step:
                 audit_status = str(ver_step.get("audit_status") or "verificado").strip().lower()
@@ -1526,7 +1580,7 @@ st.markdown("""
 <div class="how-strip">
   <p class="how-text">
     <b>¿Qué problema resuelve?</b> Los documentos ambientales de proyectos mineros en Chile reúnen miles de páginas técnicas difíciles de revisar manualmente.
-    Este sistema coordina agentes especializados sobre dos fuentes complementarias: <b>búsqueda semántica filtrada por proyecto, región o estado</b> sobre fragmentos reales de cada documento y un <b>resumen consolidado del portafolio completo</b> (91 proyectos). A la izquierda (<b>SIN RAG</b>) ves cómo responde el mismo modelo sin documentos; a la derecha (<b>CON RAG</b>), la respuesta con citas trazables y auditoría QA cuando se integran múltiples fuentes.
+    Este sistema coordina agentes especializados sobre dos fuentes complementarias: <b>búsqueda híbrida (semántica + léxica BM25) filtrada por proyecto, región o estado</b> sobre fragmentos reales de cada documento y un <b>resumen consolidado del portafolio completo</b> (91 proyectos). A la izquierda (<b>SIN RAG</b>) ves cómo responde el mismo modelo sin documentos; a la derecha (<b>CON RAG</b>), la respuesta con citas oficiales desplegables y auditoría QA cuando se integran múltiples fuentes.
   </p>
   <div class="mini-flow">
     <div class="mini-step" tabindex="0">
@@ -1543,8 +1597,8 @@ st.markdown("""
     <span class="mini-arrow">→</span>
     <div class="mini-step" tabindex="0">
       <span class="mini-step-num">3</span>
-      <span><b>Documental / Global</b><span class="mini-step-sub">Pre-filtro + RankGPT o resumen 91 proy.</span></span>
-      <div class="mini-tip tip-align-center"><p class="tip-head">3 · Agentes Especialistas</p><p class="tip-body">Busca fragmentos con pre-filtro y RankGPT (2–6 por rama) o consulta el resumen consolidado de los 91 proyectos.</p></div>
+      <span><b>Documental / Global</b><span class="mini-step-sub">Híbrido (Vector+BM25) o resumen 91 proy.</span></span>
+      <div class="mini-tip tip-align-center"><p class="tip-head">3 · Agentes Especialistas</p><p class="tip-body">Combina búsqueda vectorial exacta + BM25 con fusión RRF y RankGPT sobre 149.341 fragmentos, o consulta el resumen consolidado de los 91 proyectos.</p></div>
     </div>
     <span class="mini-arrow">→</span>
     <div class="mini-step" tabindex="0">
@@ -1668,11 +1722,14 @@ with tab_rag:
         rag_memory_messages = rag_memory_messages[-(MAX_HISTORY_TURNS * 2):]
         norag_memory_messages = norag_memory_messages[-(MAX_HISTORY_TURNS * 2):]
 
-        with st.status("Analizando documentos ambientales...", expanded=True) as run_status:
-            st.write("Validando guardrails, buscando evidencia y verificando la respuesta...")
-            # 1. Ejecutar Guardrails + Memoria + Recuperación + Retroalimentación + Verificación
+        with st.status("Analizando documentos oficiales del SEIA...", expanded=True) as run_status:
+            # 1. Ejecutar Guardrails + Memoria + Recuperación Híbrida + Retroalimentación + QA
             try:
-                rag_answer, steps = agent.query(clean_query, chat_history=rag_memory_messages)
+                rag_answer, steps = agent.query(
+                    clean_query,
+                    chat_history=rag_memory_messages,
+                    status_callback=st.write,
+                )
                 if steps:
                     standalone_query = steps[0].get("rewritten_query", clean_query) or clean_query
                     blocked = any(
@@ -1697,8 +1754,22 @@ with tab_rag:
                     if not sources and any(s.get("agent") == "ReporteConsolidado" for s in steps):
                         sources.append({
                             "doc": "Reporte Consolidado del Portafolio del SEIA",
+                            "doc_title": "Reporte Consolidado del Portafolio del SEIA",
+                            "proyecto_nombre": "Portafolio completo (91 megaproyectos)",
+                            "titular": "Evaluaciones SEIA 1997 – ene 2024",
                             "proyecto": "Multi-Proyecto (91 megaproyectos)",
-                            "seccion": "Secciones 1–12",
+                            "rca": "91 proyectos",
+                            "estado": "",
+                            "region": "Nacional",
+                            "seccion": "91 proyectos · Consolidado",
+                            "snippet": (
+                                "Síntesis agregada de inversiones, estados de calificación, regiones, comunas "
+                                "y titulares de los 91 megaproyectos mineros evaluados en el SEIA entre 1997 y enero de 2024."
+                            ),
+                            "snippets": [
+                                "Síntesis agregada de inversiones, estados de calificación, regiones, comunas "
+                                "y titulares de los 91 megaproyectos mineros evaluados en el SEIA entre 1997 y enero de 2024."
+                            ],
                             "score": "N/A",
                         })
             except Exception as exc:
@@ -1825,21 +1896,72 @@ with tab_rag:
             if turn.get("sources"):
                 cards = []
                 for s in turn["sources"]:
-                    cards.append(
-                        '<div class="source-card">'
-                        '<div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">'
-                        '<div style="display:flex; align-items:center; gap:7px; min-width:0;">'
-                        '<span style="font-size:13px; flex-shrink:0;">📄</span>'
-                        '<div style="min-width:0;">'
-                        f'<p class="source-doc">{html.escape(str(s.get("doc", "Expediente")))}</p>'
-                        f'<p class="source-meta">{html.escape(str(s.get("seccion", "")))} · {html.escape(str(s.get("proyecto", "")))}</p>'
-                        '</div></div>'
-                        f'<span class="source-score">sim {html.escape(str(s.get("score", "")))}</span>'
-                        '</div></div>'
-                    )
+                    raw_doc = str(s.get("doc", "Documento oficial SEIA")).strip()
+                    doc_title = str(s.get("doc_title") or "").strip()
+                    proy_name = str(s.get("proyecto_nombre") or "").strip()
+                    if not doc_title:
+                        if " — " in raw_doc:
+                            doc_title, proy_fallback = raw_doc.split(" — ", 1)
+                            proy_name = proy_name or proy_fallback.strip()
+                        else:
+                            doc_title = raw_doc
+                    proy_span = f' <span class="source-proj">· {html.escape(proy_name)}</span>' if proy_name else ""
+
+                    titular_s = str(s.get("titular") or s.get("proyecto") or "").strip()
+                    region_s = str(s.get("region") or "").strip()
+                    estado_s = str(s.get("estado") or "").strip()
+                    meta_parts = [p for p in (titular_s, region_s, estado_s) if p]
+                    if not meta_parts:
+                        sec_fb = str(s.get("seccion") or "").strip()
+                        if sec_fb and not sec_fb.startswith("Parte ") and sec_fb.upper() != "N/A":
+                            meta_parts.append(sec_fb)
+                    meta_txt = " · ".join(meta_parts) if meta_parts else "Documento oficial del SEIA"
+
+                    rca_s = str(s.get("rca") or "").strip()
+                    rca_badge = f'<span class="source-rca-badge">{html.escape(rca_s)}</span>' if rca_s else ""
+
+                    snips: List[str] = []
+                    if isinstance(s.get("snippets"), list):
+                        snips = [str(x).strip() for x in s["snippets"] if str(x).strip()]
+                    elif str(s.get("snippet") or "").strip():
+                        snips = [str(s["snippet"]).strip()]
+
+                    if snips:
+                        exp_lbl = "Ver extracto ▾" if len(snips) == 1 else f"Ver {len(snips)} extractos ▾"
+                        snips_html = "".join(
+                            f'<div class="source-snippet-item">«{html.escape(sn)}»</div>'
+                            for sn in snips
+                        )
+                        cards.append(
+                            '<details class="source-card">'
+                            '<summary class="source-summary">'
+                            '<div style="display:flex; align-items:center; gap:7px; min-width:0;">'
+                            '<span style="font-size:13px; flex-shrink:0;">📄</span>'
+                            '<div style="min-width:0;">'
+                            f'<p class="source-doc">{html.escape(doc_title)}{proy_span}</p>'
+                            f'<p class="source-meta">{html.escape(meta_txt)}</p>'
+                            '</div></div>'
+                            f'<div class="source-badges">{rca_badge}<span class="source-expand-pill">{exp_lbl}</span></div>'
+                            '</summary>'
+                            f'<div class="source-snippet-wrap">{snips_html}</div>'
+                            '</details>'
+                        )
+                    else:
+                        cards.append(
+                            '<div class="source-card">'
+                            '<div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">'
+                            '<div style="display:flex; align-items:center; gap:7px; min-width:0;">'
+                            '<span style="font-size:13px; flex-shrink:0;">📄</span>'
+                            '<div style="min-width:0;">'
+                            f'<p class="source-doc">{html.escape(doc_title)}{proy_span}</p>'
+                            f'<p class="source-meta">{html.escape(meta_txt)}</p>'
+                            '</div></div>'
+                            f'<div class="source-badges">{rca_badge}</div>'
+                            '</div></div>'
+                        )
                 sources_html = (
                     '<div class="sources-section">'
-                    f'<p class="sources-label">Fuentes de Documentos Clave ({len(cards)})</p>'
+                    f'<p class="sources-label">Documentos Oficiales Citados ({len(cards)})</p>'
                     f'<div class="source-cards">{"".join(cards)}</div>'
                     '</div>'
                 )
@@ -1929,9 +2051,9 @@ with tab_eval:
 <div style="background:#ffffff; border:1px solid #e5e7eb; border-left:4px solid #2563eb; border-radius:12px; padding:12px 16px; margin-bottom:14px;">
   <p style="font-size:11.5px; font-weight:700; color:#111827; margin:0 0 6px 0;">Mejoras técnicas incorporadas en esta versión</p>
   <ul style="font-size:11px; color:#374151; line-height:1.65; margin:0; padding-left:18px;">
-    <li><b>Pre-filtrado por metadatos en expedientes:</b> acota la búsqueda al proyecto/región/estado exacto (con protección para proyectos <i>Interregional</i> como Los Bronces Integrado) y fallback automático si hay menos de 3 resultados.</li>
-    <li><b>Citas con documento real y atribución de origen:</b> muestra el archivo fuente exacto (ej. <i>Anexo Participación Ciudadana</i>, <i>Resolución Aplicación Medida Provisional</i>) distinguiendo observaciones ciudadanas (PAC), autoridad y titular.</li>
-    <li><b>Retroalimentación automática:</b> si el Reporte Consolidado no contiene detalle suficiente, se consulta complementariamente los expedientes antes de sintetizar.</li>
+    <li><b>Búsqueda híbrida (Vector exacto + BM25 con RRF) y pre-filtrado:</b> combina similitud semántica 100% exacta (sin compresión aproximada) con coincidencia léxica BM25 para códigos, siglas y nombres propios, acotando por proyecto/región/estado (con protección <i>Interregional</i>).</li>
+    <li><b>Citas oficiales con extracto literal desplegable:</b> muestra el documento oficial limpio (ej. <i>Anexo Participación Ciudadana</i>, <i>Informe Consolidado de Evaluación</i>), titular, RCA y estado, permitiendo abrir el pasaje textual citado y distinguiendo PAC, autoridad y titular.</li>
+    <li><b>Retroalimentación estructurada (Global → Documental):</b> el Agente Portafolio Global evalúa estructuradamente si requiere detalle adicional y formula la consulta puntual al Agente Documental antes de sintetizar.</li>
     <li><b>Agente QA de síntesis multi-insumo:</b> en consultas compuestas (2+ ramas), audita cifras, fechas, nombres y atribuciones frente a los insumos recuperados antes de responder y limpia jerga técnica interna.</li>
     <li><b>Memoria de 5 preguntas y guardrails dinámicos:</b> utiliza el catálogo real de los 91 proyectos para filtrar consultas fuera de ámbito e intentos de manipulación.</li>
   </ul>
