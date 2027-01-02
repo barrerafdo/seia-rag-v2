@@ -919,7 +919,7 @@ def _svg_node(
             f'<text x="{bx + bw // 2}" y="{y + 24}" text-anchor="middle" font-family="Plus Jakarta Sans, sans-serif" font-size="9.5" font-weight="600" fill="{p["footer"]}">{b_esc}</text>'
         )
     parts.append(
-        f'<text x="{x + 12}" y="{y + 50}" font-family="Plus Jakarta Sans, sans-serif" font-size="12.5" font-weight="700" fill="{p["title"]}">{t_esc}</text>'
+        f'<text x="{x + 12}" y="{y + 50}" font-family="Plus Jakarta Sans, sans-serif" font-size="13" font-weight="700" fill="{p["title"]}">{t_esc}</text>'
     )
     for i, ln in enumerate(lines):
         ln_esc = html.escape(ln, quote=True)
@@ -998,11 +998,11 @@ def _build_pipeline_svg(last_turn: Optional[Dict[str, Any]], memory_used: int) -
 
     if not last_turn:
         nodes = [
-            _svg_node(24, 132, "01", "Agente Guardrails & Memoria", f"Valida ámbito minero y contexto ({MAX_HISTORY_TURNS} turnos)", "Estado: esperando consulta"),
-            _svg_node(308, 132, "02", "Agente Orquestador", "Enruta y divide preguntas compuestas en ramas", "Planifica ejecución paralela"),
+            _svg_node(24, 132, "01", "Guardrails & Memoria", f"Valida ámbito minero y contexto ({MAX_HISTORY_TURNS} turnos)", "Estado: esperando consulta"),
+            _svg_node(308, 132, "02", "Orquestador", "Enruta y divide preguntas compuestas en ramas", "Planifica ejecución paralela"),
             _svg_node(592, 26, "03", "Agente Documental", "Pre-filtro + k=20/25 + RankGPT en 149k fragmentos", "Citas con archivo oficial", badge="RankGPT"),
             _svg_node(592, 238, "04", "Agente Portafolio Global", "Consulta métricas agregadas de los 91 proyectos", "Totales, rankings y porcentajes"),
-            _svg_node(876, 26, "05", "Agente Sintetizador", "Integra ramas y citas en respuesta ejecutiva", "gpt-4o (2+ ramas) · directa (1)", badge="Síntesis"),
+            _svg_node(876, 26, "05", "Síntesis", "Integra ramas y citas en respuesta ejecutiva", "gpt-4o (2+ ramas) · directa (1)", badge="Síntesis"),
             _svg_node(876, 238, "06", "Agente QA", "Audita la síntesis solo en consultas de 2+ ramas", "Limpia jerga en todos los turnos", badge="2+ ramas"),
         ]
     else:
@@ -1030,15 +1030,15 @@ def _build_pipeline_svg(last_turn: Optional[Dict[str, Any]], memory_used: int) -
         if is_blocked:
             reason = str(last_turn.get("block_reason") or "fuera_de_tema")
             n1 = _svg_node(
-                24, 132, "01", "Agente Guardrails & Memoria",
+                24, 132, "01", "Guardrails & Memoria",
                 f"Bloqueada ({reason}) antes de consultar datos",
                 "Flujo detenido por seguridad",
                 state="blocked", badge=f"{guard_t:.2f}s" if guard_step else "Bloqueada",
             )
-            n2 = _svg_node(308, 132, "02", "Agente Orquestador", "Omitido por bloqueo preventivo", "No ejecutado")
+            n2 = _svg_node(308, 132, "02", "Orquestador", "Omitido por bloqueo preventivo", "No ejecutado")
             n3 = _svg_node(592, 26, "03", "Agente Documental", "Omitido por bloqueo preventivo", "0 lecturas")
             n4 = _svg_node(592, 238, "04", "Agente Portafolio Global", "Omitido por bloqueo preventivo", "0 lecturas")
-            n5 = _svg_node(876, 26, "05", "Agente Sintetizador", "Omitido por bloqueo preventivo", "Aviso de ámbito directo")
+            n5 = _svg_node(876, 26, "05", "Síntesis", "Omitido por bloqueo preventivo", "Aviso de ámbito directo")
             n6 = _svg_node(876, 238, "06", "Agente QA", "Omitido por bloqueo preventivo", "No ejecutado")
             c_01_02 = "#f59e0b"
             dash_01_02 = ' stroke-dasharray="5 4"'
@@ -1056,7 +1056,7 @@ def _build_pipeline_svg(last_turn: Optional[Dict[str, Any]], memory_used: int) -
                 else f"Ámbito válido · memoria {memory_used}/{MAX_HISTORY_TURNS}"
             )
             n1 = _svg_node(
-                24, 132, "01", "Agente Guardrails & Memoria", s1_desc,
+                24, 132, "01", "Guardrails & Memoria", s1_desc,
                 "Reescritura contextual aplicada" if was_rewritten else f"{memory_used}/{MAX_HISTORY_TURNS} turnos en sesión",
                 state="active", badge="Reescrita" if was_rewritten else "Válido",
             )
@@ -1067,7 +1067,7 @@ def _build_pipeline_svg(last_turn: Optional[Dict[str, Any]], memory_used: int) -
             else:
                 target_lbl = "documentos detallados"
             n2 = _svg_node(
-                308, 132, "02", "Agente Orquestador",
+                308, 132, "02", "Orquestador",
                 f"{total_sub} sub-consulta(s) planificada(s)",
                 f"Destino: {target_lbl}",
                 state="active", badge=f"{total_sub} rama(s)",
@@ -1099,7 +1099,7 @@ def _build_pipeline_svg(last_turn: Optional[Dict[str, Any]], memory_used: int) -
                     "Paso omitido",
                 )
             n5 = _svg_node(
-                876, 26, "05", "Agente Sintetizador",
+                876, 26, "05", "Síntesis",
                 f"Integró {total_sub} ramas con gpt-4o" if total_sub > 1 else "Respuesta directa (1 rama)",
                 f"{n_total_sources} fuente(s) única(s)",
                 state="active", badge="gpt-4o" if total_sub > 1 else "Directa",
@@ -1196,7 +1196,7 @@ def _build_pipeline_svg(last_turn: Optional[Dict[str, Any]], memory_used: int) -
         f'<text x="996" y="191" text-anchor="middle" font-family="Plus Jakarta Sans, sans-serif" font-size="9.5" font-weight="600" fill="{qa_fg}">{html.escape(qa_label, quote=True)}</text>',
     ]
     return (
-        '<svg viewBox="0 0 1140 376" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Arquitectura de 6 agentes conectados con lazos de retroalimentación">'
+        '<svg viewBox="0 0 1140 376" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Flujo RAG agéntico de 6 bloques con agentes especializados y lazos de retroalimentación">'
         + "".join(connectors)
         + "".join(nodes)
         + "</svg>"
@@ -1241,7 +1241,7 @@ def _build_pipeline_hotspots(last_turn: Optional[Dict[str, Any]], memory_used: i
                 '</div>'
             )
 
-        # 01 · Agente Guardrails & Memoria
+        # 01 · Guardrails & Memoria
         if is_blocked:
             reason = str(last_turn.get("block_reason") or "fuera_de_tema")
             gt = float(guard_step.get("time_seconds", 0.0)) if guard_step else 0.0
@@ -1257,7 +1257,7 @@ def _build_pipeline_hotspots(last_turn: Optional[Dict[str, Any]], memory_used: i
                 '<span class="tip-live-tag tag-green">APROBADA</span>',
             )
 
-        # 02 · Agente Orquestador
+        # 02 · Orquestador
         if is_blocked:
             live_boxes[1] = _live_box(
                 '<p class="tip-live-text">Omitido: la consulta fue detenida por el guardrail.</p>'
@@ -1346,7 +1346,7 @@ def _build_pipeline_hotspots(last_turn: Optional[Dict[str, Any]], memory_used: i
                 '<p class="tip-live-text">No requerido en este turno (resuelto por Agente Documental).</p>'
             )
 
-        # 05 · Agente Sintetizador
+        # 05 · Síntesis
         if is_blocked:
             live_boxes[4] = _live_box(
                 '<p class="tip-live-text">Omitido: se retornó aviso de ámbito directamente.</p>'
@@ -1399,12 +1399,12 @@ def _build_pipeline_hotspots(last_turn: Optional[Dict[str, Any]], memory_used: i
     specs = [
         (
             "2.1053%", "35.1064%", "tip-down", "tip-align-left",
-            "01 · Agente Guardrails & Memoria",
+            "01 · Guardrails & Memoria",
             "Valida que la consulta pertenezca al ámbito minero y ambiental usando el catálogo real de 91 proyectos, frena prompt injections y reescribe preguntas de seguimiento con la memoria reciente.",
         ),
         (
             "27.0175%", "35.1064%", "tip-down", "tip-align-center",
-            "02 · Agente Orquestador",
+            "02 · Orquestador",
             "Analiza si la pregunta es puntual, global o compuesta, la descompone en sub-consultas paralelas y decide qué agente especialista debe responder cada rama.",
         ),
         (
@@ -1419,7 +1419,7 @@ def _build_pipeline_hotspots(last_turn: Optional[Dict[str, Any]], memory_used: i
         ),
         (
             "76.8421%", "6.9149%", "tip-down", "tip-align-right",
-            "05 · Agente Sintetizador",
+            "05 · Síntesis",
             "Integra las respuestas paralelas de los agentes especialistas en un texto ejecutivo claro con citas deduplicadas y atribuciones exactas (PAC vs autoridad vs titular).",
         ),
         (
@@ -1449,14 +1449,14 @@ def _render_pipeline_steps(last_turn: Optional[Dict[str, Any]], memory_used: int
     svg = _build_pipeline_svg(last_turn, memory_used)
     hotspots = _build_pipeline_hotspots(last_turn, memory_used)
     title = (
-        "Arquitectura de Agentes — recorrido del último turno"
+        "Flujo RAG Agéntico — recorrido del último turno"
         if last_turn
-        else "Arquitectura de Agentes — cómo colaboran para responder"
+        else "Flujo RAG Agéntico — cómo colaboran los agentes"
     )
     legend = (
-        "Pasa el cursor sobre cada agente para inspeccionar detalles · flechas resaltadas según el último turno"
+        "Pasa el cursor sobre cada bloque para inspeccionar detalles · flechas resaltadas según el último turno"
         if last_turn
-        else "Pasa el cursor sobre cada agente para ver qué hace · envía una consulta para ver la ruta en vivo"
+        else "Pasa el cursor sobre cada bloque para ver qué hace · envía una consulta para ver la ruta en vivo"
     )
 
     trace_html = ""
@@ -1532,13 +1532,13 @@ st.markdown("""
     <div class="mini-step" tabindex="0">
       <span class="mini-step-num">1</span>
       <span><b>Guardrails &amp; Memoria</b><span class="mini-step-sub">Valida ámbito y contexto (5 turnos)</span></span>
-      <div class="mini-tip tip-align-left"><p class="tip-head">1 · Agente Guardrails &amp; Memoria</p><p class="tip-body">Valida el dominio con el catálogo de 91 proyectos y reescribe preguntas de seguimiento usando hasta 5 turnos previos.</p></div>
+      <div class="mini-tip tip-align-left"><p class="tip-head">1 · Guardrails &amp; Memoria</p><p class="tip-body">Valida el dominio con el catálogo de 91 proyectos y reescribe preguntas de seguimiento usando hasta 5 turnos previos.</p></div>
     </div>
     <span class="mini-arrow">→</span>
     <div class="mini-step" tabindex="0">
       <span class="mini-step-num">2</span>
       <span><b>Orquestador</b><span class="mini-step-sub">Enruta y divide en sub-consultas</span></span>
-      <div class="mini-tip tip-align-center"><p class="tip-head">2 · Agente Orquestador</p><p class="tip-body">Determina si la consulta va al Agente Documental, al Agente Portafolio Global o a ambos en paralelo.</p></div>
+      <div class="mini-tip tip-align-center"><p class="tip-head">2 · Orquestador</p><p class="tip-body">Determina si la consulta va al Agente Documental, al Agente Portafolio Global o a ambos en paralelo.</p></div>
     </div>
     <span class="mini-arrow">→</span>
     <div class="mini-step" tabindex="0">
@@ -1550,7 +1550,7 @@ st.markdown("""
     <div class="mini-step" tabindex="0">
       <span class="mini-step-num">4</span>
       <span><b>Síntesis &amp; QA</b><span class="mini-step-sub">Integra citas y audita en 2+ ramas</span></span>
-      <div class="mini-tip tip-align-right"><p class="tip-head">4 · Agente Sintetizador &amp; QA</p><p class="tip-body">Redacta con citas deduplicadas y atribuciones exactas; en consultas de 2+ ramas ejecuta auditoría QA sobre la síntesis.</p></div>
+      <div class="mini-tip tip-align-right"><p class="tip-head">4 · Síntesis &amp; Agente QA</p><p class="tip-body">Redacta con citas deduplicadas y atribuciones exactas; en consultas de 2+ ramas ejecuta auditoría QA sobre la síntesis.</p></div>
     </div>
   </div>
 </div>
