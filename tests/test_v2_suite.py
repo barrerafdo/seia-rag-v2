@@ -109,7 +109,7 @@ class TestSEIARAGAgentV2(unittest.TestCase):
 
         ver_steps = [s for s in steps if s.get("agent") == "Verificador"]
         self.assertEqual(len(ver_steps), 1)
-        self.assertIn(ver_steps[0].get("audit_status"), ("verificado", "corregido"))
+        self.assertIn(ver_steps[0].get("audit_status"), ("verificado", "corregido", "omitido"))
 
         for pattern in FORBIDDEN_JARGON_PATTERNS:
             self.assertIsNone(

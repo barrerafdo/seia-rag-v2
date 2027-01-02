@@ -919,7 +919,7 @@ def _svg_node(
             f'<text x="{bx + bw // 2}" y="{y + 24}" text-anchor="middle" font-family="Plus Jakarta Sans, sans-serif" font-size="9.5" font-weight="600" fill="{p["footer"]}">{b_esc}</text>'
         )
     parts.append(
-        f'<text x="{x + 12}" y="{y + 50}" font-family="Plus Jakarta Sans, sans-serif" font-size="13" font-weight="700" fill="{p["title"]}">{t_esc}</text>'
+        f'<text x="{x + 12}" y="{y + 50}" font-family="Plus Jakarta Sans, sans-serif" font-size="12.5" font-weight="700" fill="{p["title"]}">{t_esc}</text>'
     )
     for i, ln in enumerate(lines):
         ln_esc = html.escape(ln, quote=True)
@@ -987,27 +987,24 @@ def _format_filter_short(exp_steps: List[Dict[str, Any]]) -> str:
 
 
 def _build_pipeline_svg(last_turn: Optional[Dict[str, Any]], memory_used: int) -> str:
-    """Genera el diagrama de flujo vectorial SVG (viewBox 0 0 1140 416) con flechas y lazos."""
+    """Genera el diagrama SVG de 6 agentes conectados (viewBox 0 0 1140 376) con lazos de retroalimentación."""
+    c_01_02 = c_02_03 = c_02_04 = c_03_05 = c_04_05 = c_05_06 = "#94a3b8"
+    mem_color, mem_bg, mem_fg, mem_stroke = "#94a3b8", "#f8fafc", "#64748b", "#cbd5e1"
+    fb_color, fb_bg, fb_fg, fb_stroke = "#94a3b8", "#f8fafc", "#64748b", "#cbd5e1"
+    qa_color, qa_bg, qa_fg, qa_stroke = "#94a3b8", "#f8fafc", "#64748b", "#cbd5e1"
+    qa_label = "auditoría QA (en 2+ ramas)"
+    dash_01_02 = ""
+    blocked_stop = ""
+
     if not last_turn:
         nodes = [
-            _svg_node(30, 54, "01", "Query + Memoria", f"Contextualiza seguimientos con hasta {MAX_HISTORY_TURNS} preguntas previas", "Estado: esperando consulta"),
-            _svg_node(310, 54, "02", "Guardrails & Router", "Valida ámbito minero (91 proyectos) y elige fuente", "Destino: documentos o resumen"),
-            _svg_node(590, 54, "03", "Decomposer", "Divide preguntas compuestas en sub-consultas paralelas", "Sub-consultas en paralelo"),
-            _svg_node(870, 54, "04", "Pre-filtro & Retrieval", "Filtra por proyecto/región y busca en 149k fragmentos", "Pre-filtro exacto + k=20/25", badge="k=20/25"),
-            _svg_node(30, 244, "05", "LLM Reranker", "RankGPT selecciona los 2–6 mejores por sub-consulta", "Filtra ruido por cada rama", badge="RankGPT"),
-            _svg_node(310, 244, "06", "Metadatos & Fuentes", "Adjunta documento real, titular, RCA y tipo de origen", "PAC / autoridad / titular"),
-            _svg_node(590, 244, "07", "Síntesis", "Integra insumos y memoria en respuesta ejecutiva", "Cifras, fechas y citas"),
-            _svg_node(870, 244, "08", "Verificador Evidencia", "Contrasta cifras y fechas y limpia jerga interna", "Auditoría antes de responder", badge="Auditoría"),
+            _svg_node(24, 132, "01", "Agente Guardrails & Memoria", f"Valida ámbito minero y contexto ({MAX_HISTORY_TURNS} turnos)", "Estado: esperando consulta"),
+            _svg_node(308, 132, "02", "Agente Orquestador", "Enruta y divide preguntas compuestas en ramas", "Planifica ejecución paralela"),
+            _svg_node(592, 26, "03", "Agente Documental", "Pre-filtro + k=20/25 + RankGPT en 149k fragmentos", "Citas con archivo oficial", badge="RankGPT"),
+            _svg_node(592, 238, "04", "Agente Portafolio Global", "Consulta métricas agregadas de los 91 proyectos", "Totales, rankings y porcentajes"),
+            _svg_node(876, 26, "05", "Agente Sintetizador", "Integra ramas y citas en respuesta ejecutiva", "gpt-4o (2+ ramas) · directa (1)", badge="Síntesis"),
+            _svg_node(876, 238, "06", "Agente QA", "Audita la síntesis solo en consultas de 2+ ramas", "Limpia jerga en todos los turnos", badge="2+ ramas"),
         ]
-        c_01_02 = c_02_03 = c_03_04 = c_mid = c_05_06 = c_06_07 = c_07_08 = "#94a3b8"
-        mid_label = "fragmentos recuperados (k=20/25) · o resumen global"
-        mid_bg, mid_fg, mid_stroke = "#f1f5f9", "#475569", "#cbd5e1"
-        mem_color, mem_bg, mem_fg, mem_stroke = "#94a3b8", "#f8fafc", "#64748b", "#cbd5e1"
-        fb_color, fb_bg, fb_fg, fb_stroke = "#94a3b8", "#f8fafc", "#64748b", "#cbd5e1"
-        ver_color, ver_bg, ver_fg, ver_stroke = "#94a3b8", "#f8fafc", "#64748b", "#cbd5e1"
-        ver_label = "↩ auditoría contra evidencia"
-        blocked_stop = ""
-        dash_02_03 = ""
     else:
         steps: List[Dict[str, Any]] = last_turn.get("steps") or []
         is_blocked = bool(last_turn.get("blocked", False))
@@ -1017,215 +1014,189 @@ def _build_pipeline_svg(last_turn: Optional[Dict[str, Any]], memory_used: int) -
             and rewritten.strip().lower() != str(last_turn.get("user_query") or "").strip().lower()
         )
         exp_steps = [s for s in steps if s.get("agent") == "Expedientes"]
+        direct_exp_steps = [s for s in exp_steps if not s.get("feedback_from")]
         glb_steps = [s for s in steps if s.get("agent") == "ReporteConsolidado"]
         ver_step = next((s for s in steps if s.get("agent") == "Verificador"), None)
         guard_step = next((s for s in steps if s.get("agent") == "Guardrail"), None)
         fb_steps = [s for s in exp_steps if s.get("feedback_from")]
         total_sub = len(exp_steps) + len(glb_steps)
-        raw_exp_sources = [src for s in exp_steps for src in (s.get("sources") or [])]
-        unique_exp_sources = _dedupe_sources(raw_exp_sources)
-        n_exp_raw = len(raw_exp_sources)
+        unique_exp_sources = _dedupe_sources([src for s in exp_steps for src in (s.get("sources") or [])])
         n_exp_unique = len(unique_exp_sources)
         unique_total_sources = _dedupe_sources(last_turn.get("sources") or [])
         n_total_sources = len(unique_total_sources)
-        ret_time = sum(float(s.get("time_seconds", 0.0)) for s in [*exp_steps, *glb_steps])
+        glb_time = sum(float(s.get("time_seconds", 0.0)) for s in glb_steps)
         guard_t = float(guard_step.get("time_seconds", 0.0)) if guard_step else 0.0
-
-        s1_desc = (
-            "Consulta reescrita usando el contexto previo"
-            if was_rewritten
-            else f"Memoria activa: {memory_used}/{MAX_HISTORY_TURNS} preguntas"
-        )
-        n1 = _svg_node(
-            30, 54, "01", "Query + Memoria", s1_desc,
-            "Reescritura aplicada" if was_rewritten else f"{memory_used}/{MAX_HISTORY_TURNS} turnos en sesión",
-            state="active", badge="Reescrita" if was_rewritten else f"{memory_used}/{MAX_HISTORY_TURNS}",
-        )
 
         if is_blocked:
             reason = str(last_turn.get("block_reason") or "fuera_de_tema")
-            n2 = _svg_node(
-                310, 54, "02", "Guardrails & Router",
-                f"Bloqueado ({reason}) antes de consultar datos",
+            n1 = _svg_node(
+                24, 132, "01", "Agente Guardrails & Memoria",
+                f"Bloqueada ({reason}) antes de consultar datos",
                 "Flujo detenido por seguridad",
-                state="blocked", badge=f"{guard_t:.2f}s" if guard_step else "Bloqueado",
+                state="blocked", badge=f"{guard_t:.2f}s" if guard_step else "Bloqueada",
             )
-            n3 = _svg_node(590, 54, "03", "Decomposer", "Omitido por bloqueo preventivo", "No ejecutado")
-            n4 = _svg_node(870, 54, "04", "Pre-filtro & Retrieval", "No ejecutado (consulta frenada)", "0 lecturas")
-            n5 = _svg_node(30, 244, "05", "LLM Reranker", "Omitido por bloqueo preventivo", "No ejecutado")
-            n6 = _svg_node(310, 244, "06", "Metadatos & Fuentes", "Omitido por bloqueo preventivo", "0 fuentes")
-            n7 = _svg_node(590, 244, "07", "Síntesis", "Entrega aviso de ámbito sin consumir memoria", "Respuesta bloqueada")
-            n8 = _svg_node(870, 244, "08", "Verificador Evidencia", "Omitido por bloqueo preventivo", "No ejecutado")
-            c_01_02 = "#2563eb"
-            c_02_03 = "#f59e0b"
-            c_03_04 = c_mid = c_05_06 = c_06_07 = c_07_08 = "#cbd5e1"
-            dash_02_03 = ' stroke-dasharray="5 4"'
+            n2 = _svg_node(308, 132, "02", "Agente Orquestador", "Omitido por bloqueo preventivo", "No ejecutado")
+            n3 = _svg_node(592, 26, "03", "Agente Documental", "Omitido por bloqueo preventivo", "0 lecturas")
+            n4 = _svg_node(592, 238, "04", "Agente Portafolio Global", "Omitido por bloqueo preventivo", "0 lecturas")
+            n5 = _svg_node(876, 26, "05", "Agente Sintetizador", "Omitido por bloqueo preventivo", "Aviso de ámbito directo")
+            n6 = _svg_node(876, 238, "06", "Agente QA", "Omitido por bloqueo preventivo", "No ejecutado")
+            c_01_02 = "#f59e0b"
+            dash_01_02 = ' stroke-dasharray="5 4"'
             blocked_stop = (
-                '<circle cx="570" cy="110" r="10" fill="#fffbeb" stroke="#d97706" stroke-width="1.8"/>'
-                '<text x="570" y="114" text-anchor="middle" font-family="Plus Jakarta Sans, sans-serif" font-size="11" font-weight="800" fill="#b45309">✕</text>'
+                '<circle cx="286" cy="188" r="10" fill="#fffbeb" stroke="#d97706" stroke-width="1.8"/>'
+                '<text x="286" y="192" text-anchor="middle" font-family="Plus Jakarta Sans, sans-serif" font-size="11" font-weight="800" fill="#b45309">✕</text>'
             )
-            mid_label = "flujo detenido por guardrail de dominio"
-            mid_bg, mid_fg, mid_stroke = "#fffbeb", "#92400e", "#fcd34d"
-            mem_color, mem_bg, mem_fg, mem_stroke = "#94a3b8", "#f8fafc", "#64748b", "#cbd5e1"
-            fb_color, fb_bg, fb_fg, fb_stroke = "#94a3b8", "#f8fafc", "#64748b", "#cbd5e1"
-            ver_color, ver_bg, ver_fg, ver_stroke = "#cbd5e1", "#f8fafc", "#94a3b8", "#e2e8f0"
-            ver_label = "auditoría omitida por bloqueo"
+            c_02_03 = c_02_04 = c_03_05 = c_04_05 = c_05_06 = "#cbd5e1"
+            qa_color, qa_bg, qa_fg, qa_stroke = "#cbd5e1", "#f8fafc", "#94a3b8", "#e2e8f0"
+            qa_label = "omitido por bloqueo"
         else:
+            s1_desc = (
+                "Consulta reescrita usando el contexto previo"
+                if was_rewritten
+                else f"Ámbito válido · memoria {memory_used}/{MAX_HISTORY_TURNS}"
+            )
+            n1 = _svg_node(
+                24, 132, "01", "Agente Guardrails & Memoria", s1_desc,
+                "Reescritura contextual aplicada" if was_rewritten else f"{memory_used}/{MAX_HISTORY_TURNS} turnos en sesión",
+                state="active", badge="Reescrita" if was_rewritten else "Válido",
+            )
             if exp_steps and glb_steps:
                 target_lbl = "documentos + resumen"
-                sub_scope = "mixto"
             elif glb_steps:
                 target_lbl = "resumen global"
-                sub_scope = "resumen"
             else:
                 target_lbl = "documentos detallados"
-                sub_scope = "documentos"
             n2 = _svg_node(
-                310, 54, "02", "Guardrails & Router",
-                "Ámbito minero válido; ruta definida",
+                308, 132, "02", "Agente Orquestador",
+                f"{total_sub} sub-consulta(s) planificada(s)",
                 f"Destino: {target_lbl}",
-                state="active", badge="Válido",
-            )
-            n3 = _svg_node(
-                590, 54, "03", "Decomposer",
-                f"{total_sub} sub-consulta(s) en paralelo ({sub_scope})",
-                "Descompuesta por tema" if total_sub > 1 else "Consulta directa (1 rama)",
                 state="active", badge=f"{total_sub} rama(s)",
             )
             if exp_steps:
-                s4_desc = (
-                    f"{len(exp_steps)} búsqueda(s) en documentos · {n_exp_unique} únicos"
-                    if len(exp_steps) > 1
-                    else f"1 búsqueda en documentos · {n_exp_unique} fuente(s)"
-                )
-                s4_foot = "Complementó resumen global" if fb_steps else _format_filter_short(exp_steps)
-            else:
-                s4_desc = "Lectura directa del resumen agregado (91 proyectos)"
-                s4_foot = "Sin búsqueda en fragmentos"
-            n4 = _svg_node(
-                870, 54, "04", "Pre-filtro & Retrieval", s4_desc, s4_foot,
-                state="active", badge=f"{ret_time:.2f}s",
-            )
-            if exp_steps:
-                if len(exp_steps) > 1:
-                    s5_desc = f"2–6 por sub-consulta ({len(exp_steps)} ramas) → {n_exp_unique} únicos"
-                    s5_foot = (
-                        f"{n_exp_raw} selecciones → {n_exp_unique} sin repetir"
-                        if n_exp_raw > n_exp_unique
-                        else f"2–6 por rama · {n_exp_unique} fragmentos"
-                    )
-                else:
-                    s5_desc = "RankGPT priorizó fragmentos clave y descartó ruido"
-                    s5_foot = f"{n_exp_unique} fragmento(s) seleccionados"
-                n5 = _svg_node(
-                    30, 244, "05", "LLM Reranker",
-                    s5_desc, s5_foot,
-                    state="active", badge="RankGPT",
+                n3 = _svg_node(
+                    592, 26, "03", "Agente Documental",
+                    f"{len(exp_steps)} búsqueda(s) · {n_exp_unique} citas",
+                    "Complementó resumen global" if fb_steps else _format_filter_short(exp_steps),
+                    state="active", badge=f"{n_exp_unique} citas",
                 )
             else:
-                n5 = _svg_node(
-                    30, 244, "05", "LLM Reranker",
-                    "No requerido en consulta de resumen global",
-                    "Paso omitido (global)",
+                n3 = _svg_node(
+                    592, 26, "03", "Agente Documental",
+                    "No requerido (consulta global)",
+                    "Paso omitido",
                 )
-            n6 = _svg_node(
-                310, 244, "06", "Metadatos & Fuentes",
-                f"{n_total_sources} fuente(s) única(s) con documento real",
-                "Atribución PAC / autoridad / titular",
-                state="active", badge=f"{n_total_sources} cita(s)",
-            )
-            n7 = _svg_node(
-                590, 244, "07", "Síntesis",
-                f"Integró {total_sub} insumo(s) con cifras y citas" if total_sub > 1 else "Consolidación directa con citas exactas",
-                "Borrador enviado a auditoría",
-                state="active", badge="Activa",
-            )
-            if ver_step:
-                audit_status = str(ver_step.get("audit_status") or "verificado")
-                is_corr = audit_status == "corregido"
-                vt = float(ver_step.get("time_seconds", 0.0))
-                n8 = _svg_node(
-                    870, 244, "08", "Verificador Evidencia",
-                    "Corrigió borrador antes de mostrarlo" if is_corr else "Cifras y citas validadas sin cambios",
-                    "Ajustado y limpio de jerga" if is_corr else "Validado y limpio de jerga",
-                    state="corrected" if is_corr else "verified",
-                    badge=f"{vt:.2f}s",
-                )
-                ver_color = "#4f46e5" if is_corr else "#16a34a"
-                ver_bg = "#eef2ff" if is_corr else "#f0fdf4"
-                ver_fg = "#3730a3" if is_corr else "#166534"
-                ver_stroke = "#a5b4fc" if is_corr else "#86efac"
-                ver_label = (
-                    "↩ borrador ajustado con evidencia"
-                    if is_corr
-                    else "✓ validado contra evidencia"
+            if glb_steps:
+                n4 = _svg_node(
+                    592, 238, "04", "Agente Portafolio Global",
+                    "Resumen consolidado (91 proyectos)",
+                    "Pidió detalle documental" if fb_steps else "Lectura directa del portafolio",
+                    state="active", badge=f"{glb_time:.2f}s",
                 )
             else:
-                n8 = _svg_node(870, 244, "08", "Verificador Evidencia", "Sin auditoría adicional en este turno", "Finalizado")
-                ver_color, ver_bg, ver_fg, ver_stroke = "#94a3b8", "#f8fafc", "#64748b", "#cbd5e1"
-                ver_label = "↩ auditoría contra evidencia"
+                n4 = _svg_node(
+                    592, 238, "04", "Agente Portafolio Global",
+                    "No requerido (consulta documental)",
+                    "Paso omitido",
+                )
+            n5 = _svg_node(
+                876, 26, "05", "Agente Sintetizador",
+                f"Integró {total_sub} ramas con gpt-4o" if total_sub > 1 else "Respuesta directa (1 rama)",
+                f"{n_total_sources} fuente(s) única(s)",
+                state="active", badge="gpt-4o" if total_sub > 1 else "Directa",
+            )
 
-            c_01_02 = c_02_03 = c_03_04 = c_mid = c_05_06 = c_06_07 = c_07_08 = "#2563eb"
-            dash_02_03 = ""
-            blocked_stop = ""
-            if fb_steps:
-                mid_label = "↩ complemento en documentos → RankGPT"
-                mid_bg, mid_fg, mid_stroke = "#fffbeb", "#92400e", "#fcd34d"
-                fb_color, fb_bg, fb_fg, fb_stroke = "#d97706", "#fffbeb", "#92400e", "#fcd34d"
-            elif exp_steps:
-                mid_label = "fragmentos recuperados (k=20/25) → RankGPT"
-                mid_bg, mid_fg, mid_stroke = "#eff6ff", "#1e3a8a", "#93c5fd"
-                fb_color, fb_bg, fb_fg, fb_stroke = "#94a3b8", "#f8fafc", "#64748b", "#cbd5e1"
+            audit_status = str(ver_step.get("audit_status") or "").strip().lower() if ver_step else ""
+            vt = float(ver_step.get("time_seconds", 0.0)) if ver_step else 0.0
+            if audit_status == "corregido":
+                n6 = _svg_node(
+                    876, 238, "06", "Agente QA",
+                    "Ajustó borrador antes de mostrarlo",
+                    "Auditoría de síntesis multi-rama",
+                    state="corrected", badge=f"{vt:.2f}s",
+                )
+                qa_color, qa_bg, qa_fg, qa_stroke = "#4f46e5", "#eef2ff", "#3730a3", "#a5b4fc"
+                qa_label = "↩ QA ajustó la síntesis"
+            elif audit_status == "verificado":
+                n6 = _svg_node(
+                    876, 238, "06", "Agente QA",
+                    "Validó cifras y actores entre ramas",
+                    "Auditoría de síntesis multi-rama",
+                    state="verified", badge=f"{vt:.2f}s",
+                )
+                qa_color, qa_bg, qa_fg, qa_stroke = "#16a34a", "#f0fdf4", "#166534", "#86efac"
+                qa_label = "✓ QA validó la síntesis"
+            elif audit_status == "omitido":
+                n6 = _svg_node(
+                    876, 238, "06", "Agente QA",
+                    "Omitido en consulta de 1 rama",
+                    "Solo limpieza de estilo",
+                    badge="Omitido",
+                )
+                qa_color, qa_bg, qa_fg, qa_stroke = "#94a3b8", "#f8fafc", "#64748b", "#cbd5e1"
+                qa_label = "omitido en 1 rama (directa)"
             else:
-                mid_label = "resumen global (91 proyectos) → metadatos"
-                mid_bg, mid_fg, mid_stroke = "#eff6ff", "#1e3a8a", "#93c5fd"
-                fb_color, fb_bg, fb_fg, fb_stroke = "#94a3b8", "#f8fafc", "#64748b", "#cbd5e1"
+                n6 = _svg_node(
+                    876, 238, "06", "Agente QA",
+                    "Sin auditoría registrada en este turno",
+                    "Finalizado",
+                )
+
+            c_01_02 = "#2563eb"
+            c_02_03 = "#2563eb" if direct_exp_steps else "#cbd5e1"
+            c_02_04 = "#2563eb" if glb_steps else "#cbd5e1"
+            c_03_05 = "#2563eb" if exp_steps else "#cbd5e1"
+            c_04_05 = "#2563eb" if glb_steps else "#cbd5e1"
+            c_05_06 = "#2563eb" if audit_status in ("corregido", "verificado") else "#cbd5e1"
             if was_rewritten:
                 mem_color, mem_bg, mem_fg, mem_stroke = "#2563eb", "#eff6ff", "#1e3a8a", "#93c5fd"
             else:
                 mem_color, mem_bg, mem_fg, mem_stroke = "#94a3b8", "#f8fafc", "#64748b", "#cbd5e1"
+            if fb_steps:
+                fb_color, fb_bg, fb_fg, fb_stroke = "#d97706", "#fffbeb", "#92400e", "#fcd34d"
+            else:
+                fb_color, fb_bg, fb_fg, fb_stroke = "#94a3b8", "#f8fafc", "#64748b", "#cbd5e1"
 
-        nodes = [n1, n2, n3, n4, n5, n6, n7, n8]
+        nodes = [n1, n2, n3, n4, n5, n6]
 
     connectors = [
-        # Row 1 horizontal: 01 -> 02, 02 -> 03, 03 -> 04
-        f'<line x1="270" y1="110" x2="302" y2="110" stroke="{c_01_02}" stroke-width="2.6" stroke-linecap="round"/>',
-        f'<polygon points="301,104 301,116 310,110" fill="{c_01_02}"/>',
-        f'<line x1="550" y1="110" x2="582" y2="110" stroke="{c_02_03}" stroke-width="2.6" stroke-linecap="round"{dash_02_03}/>',
-        f'<polygon points="581,104 581,116 590,110" fill="{c_02_03}"/>',
+        # 01 -> 02
+        f'<line x1="264" y1="188" x2="300" y2="188" stroke="{c_01_02}" stroke-width="2.6" stroke-linecap="round"{dash_01_02}/>',
+        f'<polygon points="299,182 299,194 308,188" fill="{c_01_02}"/>',
         blocked_stop,
-        f'<line x1="830" y1="110" x2="862" y2="110" stroke="{c_03_04}" stroke-width="2.6" stroke-linecap="round"/>',
-        f'<polygon points="861,104 861,116 870,110" fill="{c_03_04}"/>',
-        # S-track Row 1 (04) -> Row 2 (05)
-        f'<path d="M 990 166 L 990 195 Q 990 205 980 205 L 160 205 Q 150 205 150 215 L 150 235" fill="none" stroke="{c_mid}" stroke-width="2.6" stroke-linecap="round"/>',
-        f'<polygon points="144,234 156,234 150,244" fill="{c_mid}"/>',
-        f'<rect x="380" y="191" width="380" height="28" rx="14" fill="{mid_bg}" stroke="{mid_stroke}" stroke-width="1.2"/>',
-        f'<text x="570" y="209" text-anchor="middle" font-family="Plus Jakarta Sans, sans-serif" font-size="10.5" font-weight="600" fill="{mid_fg}">{html.escape(mid_label, quote=True)}</text>',
-        # Row 2 horizontal: 05 -> 06, 06 -> 07, 07 -> 08
-        f'<line x1="270" y1="300" x2="302" y2="300" stroke="{c_05_06}" stroke-width="2.6" stroke-linecap="round"/>',
-        f'<polygon points="301,294 301,306 310,300" fill="{c_05_06}"/>',
-        f'<line x1="550" y1="300" x2="582" y2="300" stroke="{c_06_07}" stroke-width="2.6" stroke-linecap="round"/>',
-        f'<polygon points="581,294 581,306 590,300" fill="{c_06_07}"/>',
-        f'<line x1="830" y1="300" x2="862" y2="300" stroke="{c_07_08}" stroke-width="2.6" stroke-linecap="round"/>',
-        f'<polygon points="861,294 861,306 870,300" fill="{c_07_08}"/>',
-        # Feedback arc 1: memoria sobre 01
-        f'<path d="M 118 54 C 118 24 182 24 182 47" fill="none" stroke="{mem_color}" stroke-width="1.8" stroke-dasharray="4 3"/>',
-        f'<polygon points="177,46 187,46 182,54" fill="{mem_color}"/>',
-        f'<rect x="66" y="6" width="168" height="20" rx="10" fill="{mem_bg}" stroke="{mem_stroke}" stroke-width="1"/>',
-        f'<text x="150" y="19" text-anchor="middle" font-family="Plus Jakarta Sans, sans-serif" font-size="9.5" font-weight="600" fill="{mem_fg}">↩ memoria (máx. {MAX_HISTORY_TURNS})</text>',
-        # Feedback arc 2: resumen global -> búsqueda en documentos sobre 04
-        f'<path d="M 946 54 C 946 24 1034 24 1034 47" fill="none" stroke="{fb_color}" stroke-width="1.8" stroke-dasharray="4 3"/>',
-        f'<polygon points="1029,46 1039,46 1034,54" fill="{fb_color}"/>',
-        f'<rect x="840" y="6" width="294" height="20" rx="10" fill="{fb_bg}" stroke="{fb_stroke}" stroke-width="1"/>',
-        f'<text x="987" y="19" text-anchor="middle" font-family="Plus Jakarta Sans, sans-serif" font-size="9.5" font-weight="600" fill="{fb_fg}">↩ si el resumen no basta → busca en documentos</text>',
-        # Feedback arc 3: verificador 08 -> síntesis 07
-        f'<path d="M 990 356 L 990 380 Q 990 392 978 392 L 722 392 Q 710 392 710 380 L 710 364" fill="none" stroke="{ver_color}" stroke-width="2" stroke-dasharray="5 3"/>',
-        f'<polygon points="704,366 716,366 710,356" fill="{ver_color}"/>',
-        f'<rect x="706" y="380" width="288" height="24" rx="12" fill="{ver_bg}" stroke="{ver_stroke}" stroke-width="1.1"/>',
-        f'<text x="850" y="395" text-anchor="middle" font-family="Plus Jakarta Sans, sans-serif" font-size="9.5" font-weight="600" fill="{ver_fg}">{html.escape(ver_label, quote=True)}</text>',
+        # Self-loop memoria sobre 01
+        f'<path d="M 112 132 C 112 104 176 104 176 125" fill="none" stroke="{mem_color}" stroke-width="1.8" stroke-dasharray="4 3"/>',
+        f'<polygon points="171,124 181,124 176,132" fill="{mem_color}"/>',
+        f'<rect x="60" y="82" width="168" height="20" rx="10" fill="{mem_bg}" stroke="{mem_stroke}" stroke-width="1"/>',
+        f'<text x="144" y="95" text-anchor="middle" font-family="Plus Jakarta Sans, sans-serif" font-size="9.5" font-weight="600" fill="{mem_fg}">↩ memoria (máx. {MAX_HISTORY_TURNS})</text>',
+        # 02 -> 03 (rama documental)
+        f'<path d="M 548 172 L 562 172 Q 570 172 570 164 L 570 90 Q 570 82 578 82 L 584 82" fill="none" stroke="{c_02_03}" stroke-width="2.4" stroke-linecap="round"/>',
+        f'<polygon points="583,76 583,88 592,82" fill="{c_02_03}"/>',
+        # 02 -> 04 (rama global)
+        f'<path d="M 548 204 L 562 204 Q 570 204 570 212 L 570 286 Q 570 294 578 294 L 584 294" fill="none" stroke="{c_02_04}" stroke-width="2.4" stroke-linecap="round"/>',
+        f'<polygon points="583,288 583,300 592,294" fill="{c_02_04}"/>',
+        # Feedback vertical 04 -> 03
+        f'<line x1="712" y1="238" x2="712" y2="147" stroke="{fb_color}" stroke-width="2" stroke-dasharray="4 3"/>',
+        f'<polygon points="706,148 718,148 712,138" fill="{fb_color}"/>',
+        f'<rect x="632" y="177" width="160" height="22" rx="11" fill="{fb_bg}" stroke="{fb_stroke}" stroke-width="1"/>',
+        f'<text x="712" y="191" text-anchor="middle" font-family="Plus Jakarta Sans, sans-serif" font-size="9.5" font-weight="600" fill="{fb_fg}">↩ si falta detalle</text>',
+        # 03 -> 05
+        f'<line x1="832" y1="82" x2="868" y2="82" stroke="{c_03_05}" stroke-width="2.4" stroke-linecap="round"/>',
+        f'<polygon points="867,76 867,88 876,82" fill="{c_03_05}"/>',
+        # 04 -> 05 (convergencia)
+        f'<path d="M 832 294 L 846 294 Q 854 294 854 286 L 854 116 Q 854 108 862 108 L 868 108" fill="none" stroke="{c_04_05}" stroke-width="2.4" stroke-linecap="round"/>',
+        f'<polygon points="867,102 867,114 876,108" fill="{c_04_05}"/>',
+        # 05 -> 06
+        f'<line x1="946" y1="138" x2="946" y2="229" stroke="{c_05_06}" stroke-width="2.4" stroke-linecap="round"/>',
+        f'<polygon points="940,228 952,228 946,238" fill="{c_05_06}"/>',
+        # Feedback vertical 06 -> 05 (Agente QA)
+        f'<line x1="1046" y1="238" x2="1046" y2="147" stroke="{qa_color}" stroke-width="2" stroke-dasharray="5 3"/>',
+        f'<polygon points="1040,148 1052,148 1046,138" fill="{qa_color}"/>',
+        # Píldora QA dibujada sobre los trazos para legibilidad limpia
+        f'<rect x="890" y="177" width="212" height="22" rx="11" fill="{qa_bg}" stroke="{qa_stroke}" stroke-width="1.1"/>',
+        f'<text x="996" y="191" text-anchor="middle" font-family="Plus Jakarta Sans, sans-serif" font-size="9.5" font-weight="600" fill="{qa_fg}">{html.escape(qa_label, quote=True)}</text>',
     ]
     return (
-        '<svg viewBox="0 0 1140 416" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Flujo RAG agéntico de 8 pasos con flechas y lazos de retroalimentación">'
+        '<svg viewBox="0 0 1140 376" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Arquitectura de 6 agentes conectados con lazos de retroalimentación">'
         + "".join(connectors)
         + "".join(nodes)
         + "</svg>"
@@ -1233,21 +1204,19 @@ def _build_pipeline_svg(last_turn: Optional[Dict[str, Any]], memory_used: int) -
 
 
 def _build_pipeline_hotspots(last_turn: Optional[Dict[str, Any]], memory_used: int) -> str:
-    """Genera los 8 overlays interactivos hover/focus con telemetría en vivo alineados al viewBox 1140x416."""
+    """Genera los 6 overlays interactivos hover/focus con telemetría en vivo alineados al viewBox 1140x376."""
     esc = lambda val: html.escape(str(val), quote=True)
 
     static_notes = [
-        f"Memoria activa: {memory_used}/{MAX_HISTORY_TURNS} turnos en sesión.",
-        "Catálogo dinámico de 91 proyectos + defensa ante prompt injection.",
-        "Divide preguntas compuestas en sub-consultas paralelas heredando filtro de proyecto.",
-        "149.341 fragmentos en LanceDB + búsqueda complementaria si el resumen global no basta.",
-        "Por cada sub-consulta evalúa top-20 candidatos y elige 2 a 6 fragmentos clave.",
-        "Cita archivo origen real, titular, RCA y distingue PAC vs autoridad vs titular.",
-        "Combina insumos paralelos con gpt-4o (compuestas) o gpt-4o-mini (directas).",
-        "Contrasta cifras, fechas, nombres y atribuciones y limpia jerga interna.",
+        f"Memoria activa: {memory_used}/{MAX_HISTORY_TURNS} turnos · catálogo dinámico de 91 proyectos.",
+        "Clasifica cada sub-consulta hacia Documental, Portafolio Global o ambos en paralelo.",
+        "149.341 fragmentos en LanceDB · pre-filtro exacto + k=20/25 + RankGPT (2–6 por rama).",
+        "Resumen consolidado de los 91 megaproyectos (conteos, rankings, inversiones y porcentajes).",
+        "Usa gpt-4o cuando integra 2+ ramas; devuelve paso directo con citas en consultas de 1 rama.",
+        "En consultas de 2+ ramas audita la síntesis frente a los insumos y limpia jerga interna.",
     ]
 
-    live_boxes: List[Optional[str]] = [None] * 8
+    live_boxes: List[Optional[str]] = [None] * 6
 
     if last_turn:
         steps: List[Dict[str, Any]] = last_turn.get("steps") or []
@@ -1272,44 +1241,26 @@ def _build_pipeline_hotspots(last_turn: Optional[Dict[str, Any]], memory_used: i
                 '</div>'
             )
 
-        # 01 · Query + Memoria
-        if is_blocked:
-            mem_line = "No incorporada a memoria (bloqueada por guardrail)."
-        elif was_rewritten:
-            mem_line = f'Reescrita → «{esc(rew_short)}»'
-        else:
-            mem_line = f"Consulta autónoma (turno {memory_used}/{MAX_HISTORY_TURNS})."
-        live_boxes[0] = _live_box(
-            f'<p class="tip-live-text"><b>Original:</b> «{esc(orig_short)}»<br>{mem_line}</p>'
-        )
-
-        # 02 · Guardrails & Router
+        # 01 · Agente Guardrails & Memoria
         if is_blocked:
             reason = str(last_turn.get("block_reason") or "fuera_de_tema")
             gt = float(guard_step.get("time_seconds", 0.0)) if guard_step else 0.0
             t_lbl = f" · {gt:.2f}s" if gt > 0 else ""
-            live_boxes[1] = _live_box(
-                f'<p class="tip-live-text">Motivo: <b>{esc(reason)}</b>{t_lbl}. Se detuvo antes de consultar documentos.</p>',
+            live_boxes[0] = _live_box(
+                f'<p class="tip-live-text"><b>Original:</b> «{esc(orig_short)}»<br>Motivo: <b>{esc(reason)}</b>{t_lbl}. No incorporada a memoria.</p>',
                 '<span class="tip-live-tag tag-amber">BLOQUEADA</span>',
             )
         else:
-            n_exp = len(exp_steps)
-            n_glb = len(glb_steps)
-            parts = []
-            if n_exp:
-                parts.append(f"{n_exp} en documentos")
-            if n_glb:
-                parts.append(f"{n_glb} en resumen global")
-            route_txt = " + ".join(parts) if parts else "ruta estándar"
-            live_boxes[1] = _live_box(
-                f'<p class="tip-live-text">Ámbito minero/ambiental válido · ruta: <b>{esc(route_txt)}</b>.</p>',
+            mem_line = f'Reescrita → «{esc(rew_short)}»' if was_rewritten else f"Consulta autónoma (turno {memory_used}/{MAX_HISTORY_TURNS})."
+            live_boxes[0] = _live_box(
+                f'<p class="tip-live-text"><b>Original:</b> «{esc(orig_short)}»<br>{mem_line}</p>',
                 '<span class="tip-live-tag tag-green">APROBADA</span>',
             )
 
-        # 03 · Decomposer
+        # 02 · Agente Orquestador
         if is_blocked:
-            live_boxes[2] = _live_box(
-                '<p class="tip-live-text">Omitido: la consulta fue bloqueada por el guardrail.</p>'
+            live_boxes[1] = _live_box(
+                '<p class="tip-live-text">Omitido: la consulta fue detenida por el guardrail.</p>'
             )
         elif sub_steps:
             items = []
@@ -1317,198 +1268,164 @@ def _build_pipeline_hotspots(last_turn: Optional[Dict[str, Any]], memory_used: i
                 is_fb = bool(st_item.get("feedback_from"))
                 is_doc = st_item.get("agent") == "Expedientes"
                 if is_fb:
-                    tag_cls, tag_lbl = "tip-live-tag tag-amber", "↩ Complemento Documentos"
+                    tag_cls, tag_lbl = "tip-live-tag tag-amber", "↩ Complemento Documental"
                 elif is_doc:
-                    tag_cls, tag_lbl = "tip-live-tag", "Documentos"
+                    tag_cls, tag_lbl = "tip-live-tag", "Documental"
                 else:
-                    tag_cls, tag_lbl = "tip-live-tag tag-indigo", "Resumen Global"
+                    tag_cls, tag_lbl = "tip-live-tag tag-indigo", "Portafolio Global"
                 sq_txt = str(st_item.get("query") or "").strip()
                 sq_short = sq_txt[:95] + ("…" if len(sq_txt) > 95 else "")
                 items.append(f'<li><span class="{tag_cls}">{tag_lbl}</span>{esc(sq_short)}</li>')
-            extra_sub = f'<p class="tip-live-text" style="margin-top:4px;color:#94a3b8;">(+{len(sub_steps) - 4} sub-consulta(s) adicional(es))</p>' if len(sub_steps) > 4 else ""
-            live_boxes[2] = _live_box(
+            extra_sub = f'<p class="tip-live-text" style="margin-top:4px;color:#94a3b8;">(+{len(sub_steps) - 4} rama(s) adicional(es))</p>' if len(sub_steps) > 4 else ""
+            live_boxes[1] = _live_box(
                 f'<ol class="tip-live-list">{"".join(items)}</ol>{extra_sub}',
-                f'<span class="tip-live-tag">{len(sub_steps)} sub</span>',
+                f'<span class="tip-live-tag">{len(sub_steps)} rama(s)</span>',
             )
         else:
-            live_boxes[2] = _live_box(
+            live_boxes[1] = _live_box(
                 '<p class="tip-live-text">Sin sub-consultas registradas en este turno.</p>'
             )
 
-        # 04 · Pre-filtro & Retrieval
+        # 03 · Agente Documental
         if is_blocked:
-            live_boxes[3] = _live_box(
-                '<p class="tip-live-text">Omitido: no se ejecutaron búsquedas.</p>'
+            live_boxes[2] = _live_box(
+                '<p class="tip-live-text">Omitido: la consulta fue bloqueada.</p>'
             )
         elif exp_steps:
-            ret_time = sum(float(s.get("time_seconds", 0.0)) for s in sub_steps)
+            doc_time = sum(float(s.get("time_seconds", 0.0)) for s in exp_steps)
             filters: List[str] = []
             for s in exp_steps:
                 fu = str(s.get("filter_used") or "").strip()
                 if fu and fu not in filters:
                     filters.append(fu)
+            f_disp = "; ".join(f[:70] + ("…" if len(f) > 70 else "") for f in filters[:2]) if filters else "Búsqueda abierta (sin restricción de proyecto)"
             fb_count = sum(1 for s in exp_steps if s.get("feedback_from"))
-            if filters:
-                f_disp = "; ".join(f[:75] + ("…" if len(f) > 75 else "") for f in filters[:2])
-                f_line = f'<b>Filtro:</b> {esc(f_disp)}'
-            else:
-                f_line = "<b>Filtro:</b> Búsqueda abierta (sin restricción de proyecto)"
-            fb_line = f'<br><span class="tip-live-tag tag-amber">↩ {fb_count} complemento(s) desde resumen global</span>' if fb_count else ""
-            live_boxes[3] = _live_box(
-                f'<p class="tip-live-text">{f_line}<br><b>Búsquedas:</b> {len(exp_steps)} en documentos · {ret_time:.2f}s{fb_line}</p>'
-            )
-        else:
-            glb_time = sum(float(s.get("time_seconds", 0.0)) for s in glb_steps)
-            live_boxes[3] = _live_box(
-                f'<p class="tip-live-text">Respondida desde el resumen agregado de los 91 proyectos (sin búsqueda en fragmentos) · {glb_time:.2f}s.</p>'
-            )
-
-        # 05 · LLM Reranker (RankGPT)
-        if is_blocked:
-            live_boxes[4] = _live_box(
-                '<p class="tip-live-text">Omitido: la consulta fue bloqueada.</p>'
-            )
-        else:
+            fb_line = f'<br><span class="tip-live-tag tag-amber">↩ {fb_count} complemento(s) pedido(s) por Global</span>' if fb_count else ""
             ranked_unique = _dedupe_sources([src for s in exp_steps for src in (s.get("sources") or [])])
+            chunks_html = ""
             if ranked_unique:
-                lead_html = (
-                    f'<p class="tip-live-text" style="margin-bottom:3px;color:#93c5fd;">{len(exp_steps)} ramas (2–6 c/u) → {len(ranked_unique)} fragmentos únicos:</p>'
-                    if len(exp_steps) > 1
-                    else ""
-                )
                 li_chunks = []
                 for ch in ranked_unique[:3]:
                     doc_s = str(ch.get("doc") or "Documento").strip()
-                    doc_short = doc_s[:52] + ("…" if len(doc_s) > 52 else "")
+                    doc_short = doc_s[:48] + ("…" if len(doc_s) > 48 else "")
                     sec_s = str(ch.get("seccion") or "").strip()
                     sc_s = str(ch.get("score") or "N/A").strip()
                     sec_part = f" · {esc(sec_s)}" if sec_s else ""
                     li_chunks.append(f'<li>{esc(doc_short)}{sec_part} (sim {esc(sc_s)})</li>')
-                more_ch = f'<p class="tip-live-text" style="margin-top:4px;color:#94a3b8;">(+{len(ranked_unique) - 3} más)</p>' if len(ranked_unique) > 3 else ""
-                live_boxes[4] = _live_box(
-                    f'{lead_html}<ul class="tip-live-list">{"".join(li_chunks)}</ul>{more_ch}',
-                    f'<span class="tip-live-tag">{len(ranked_unique)} únicos</span>',
-                )
-            elif glb_steps:
-                live_boxes[4] = _live_box(
-                    '<p class="tip-live-text">Omitido: consulta resuelta con el resumen global (sin fragmentos vectoriales).</p>'
-                )
-            else:
-                live_boxes[4] = _live_box(
-                    '<p class="tip-live-text">Sin fragmentos seleccionados en este turno.</p>'
-                )
-
-        # 06 · Metadatos & Fuentes
-        if is_blocked:
-            live_boxes[5] = _live_box(
-                '<p class="tip-live-text">Omitido: sin fuentes adjuntas en consulta bloqueada.</p>'
+                more_ch = f'<p class="tip-live-text" style="margin-top:3px;color:#94a3b8;">(+{len(ranked_unique) - 3} más)</p>' if len(ranked_unique) > 3 else ""
+                chunks_html = f'<ul class="tip-live-list" style="margin-top:4px;">{"".join(li_chunks)}</ul>{more_ch}'
+            live_boxes[2] = _live_box(
+                f'<p class="tip-live-text"><b>Pre-filtro:</b> {esc(f_disp)}<br><b>Ejecución:</b> {len(exp_steps)} búsqueda(s) · {doc_time:.2f}s{fb_line}</p>{chunks_html}',
+                f'<span class="tip-live-tag">{len(ranked_unique)} citas</span>',
             )
         else:
+            live_boxes[2] = _live_box(
+                '<p class="tip-live-text">No requerido en este turno (resuelto por Agente Global).</p>'
+            )
+
+        # 04 · Agente Portafolio Global
+        if is_blocked:
+            live_boxes[3] = _live_box(
+                '<p class="tip-live-text">Omitido: la consulta fue bloqueada.</p>'
+            )
+        elif glb_steps:
+            glb_time = sum(float(s.get("time_seconds", 0.0)) for s in glb_steps)
+            fb_count = sum(1 for s in exp_steps if s.get("feedback_from"))
+            li_glb = []
+            for gs in glb_steps[:3]:
+                gq = str(gs.get("query") or "").strip()
+                gq_short = gq[:90] + ("…" if len(gq) > 90 else "")
+                li_glb.append(f'<li>{esc(gq_short)}</li>')
+            fb_note = f'<p class="tip-live-text" style="margin-top:4px;"><span class="tip-live-tag tag-amber">↩ Pidió detalle al Agente Documental ({fb_count})</span></p>' if fb_count else ""
+            live_boxes[3] = _live_box(
+                f'<ul class="tip-live-list">{"".join(li_glb)}</ul>{fb_note}',
+                f'<span class="tip-live-tag tag-indigo">{glb_time:.2f}s</span>',
+            )
+        else:
+            live_boxes[3] = _live_box(
+                '<p class="tip-live-text">No requerido en este turno (resuelto por Agente Documental).</p>'
+            )
+
+        # 05 · Agente Sintetizador
+        if is_blocked:
+            live_boxes[4] = _live_box(
+                '<p class="tip-live-text">Omitido: se retornó aviso de ámbito directamente.</p>'
+            )
+        else:
+            engine = "gpt-4o (síntesis multi-insumo)" if len(sub_steps) > 1 else "gpt-4o-mini (paso directo)"
             all_sources = _dedupe_sources(last_turn.get("sources") or [])
-            seen_keys = set()
-            unique_srcs = []
-            for src in all_sources:
-                doc_s = str(src.get("doc") or "Documento").strip()
-                proy_s = str(src.get("proyecto") or "").strip()
-                key = (doc_s, proy_s)
-                if key not in seen_keys:
-                    seen_keys.add(key)
-                    unique_srcs.append((doc_s, proy_s))
-            if unique_srcs:
-                li_srcs = []
-                for doc_s, proy_s in unique_srcs[:3]:
-                    doc_short = doc_s[:48] + ("…" if len(doc_s) > 48 else "")
-                    proy_part = f" · {esc(proy_s[:34])}" if proy_s else ""
-                    li_srcs.append(f'<li>{esc(doc_short)}{proy_part}</li>')
-                more_src = f'<p class="tip-live-text" style="margin-top:4px;color:#94a3b8;">(+{len(unique_srcs) - 3} documento(s) único(s) más)</p>' if len(unique_srcs) > 3 else ""
-                live_boxes[5] = _live_box(
-                    f'<ul class="tip-live-list">{"".join(li_srcs)}</ul>{more_src}',
-                    f'<span class="tip-live-tag">{len(all_sources)} citas</span>',
-                )
-            else:
-                live_boxes[5] = _live_box(
-                    '<p class="tip-live-text">Sin documentos citados en este turno.</p>'
-                )
-
-        # 07 · Síntesis
-        if is_blocked:
-            live_boxes[6] = _live_box(
-                '<p class="tip-live-text">Omitido: se retornó mensaje directo de resguardo.</p>'
-            )
-        else:
-            engine = "gpt-4o (síntesis multi-insumo)" if len(sub_steps) > 1 else "gpt-4o-mini (respuesta directa)"
+            src_names = []
+            for src in all_sources[:2]:
+                ds = str(src.get("doc") or "Documento").strip()
+                src_names.append(esc(ds[:44] + ("…" if len(ds) > 44 else "")))
+            src_line = f"<br><b>Fuentes ({len(all_sources)} únicas):</b> " + "; ".join(src_names) if src_names else f"<br><b>Fuentes:</b> {len(all_sources)}"
             rag_ans = str(last_turn.get("rag_answer") or "")
             word_count = len(rag_ans.split())
             total_t = sum(float(s.get("time_seconds", 0.0)) for s in [*sub_steps, *([ver_step] if ver_step else [])])
-            live_boxes[6] = _live_box(
-                f'<p class="tip-live-text"><b>Motor:</b> {esc(engine)}<br><b>Extensión:</b> ~{word_count} palabras · <b>Tiempo pasos:</b> {total_t:.2f}s</p>'
+            live_boxes[4] = _live_box(
+                f'<p class="tip-live-text"><b>Motor:</b> {esc(engine)}{src_line}<br><b>Extensión:</b> ~{word_count} palabras · <b>Tiempo pasos:</b> {total_t:.2f}s</p>',
+                f'<span class="tip-live-tag">{len(all_sources)} citas</span>',
             )
 
-        # 08 · Verificador de Evidencia
+        # 06 · Agente QA
         if is_blocked:
-            live_boxes[7] = _live_box(
-                '<p class="tip-live-text">Omitido: la consulta no llegó a generación ni auditoría.</p>'
+            live_boxes[5] = _live_box(
+                '<p class="tip-live-text">Omitido: la consulta no llegó a síntesis ni auditoría.</p>'
             )
         elif ver_step:
             audit_status = str(ver_step.get("audit_status") or "verificado").strip().lower()
             vt = float(ver_step.get("time_seconds", 0.0))
             ver_summary = str(ver_step.get("answer") or "Validación aplicada.").strip()
-            v_cls = "tip-live-tag tag-indigo" if audit_status == "corregido" else "tip-live-tag tag-green"
-            v_lbl = "CORREGIDO" if audit_status == "corregido" else "VERIFICADO"
-            ver_line = (
-                f"Borrador ajustado antes de mostrar: {esc(ver_summary)}"
-                if audit_status == "corregido"
-                else esc(ver_summary)
-            )
-            live_boxes[7] = _live_box(
-                f'<p class="tip-live-text">{ver_line}</p>',
-                f'<span class="{v_cls}">{v_lbl} · {vt:.2f}s</span>',
-            )
+            if audit_status == "corregido":
+                live_boxes[5] = _live_box(
+                    f'<p class="tip-live-text">Borrador ajustado antes de mostrar: {esc(ver_summary)}</p>',
+                    f'<span class="tip-live-tag tag-indigo">AJUSTADO · {vt:.2f}s</span>',
+                )
+            elif audit_status == "omitido":
+                live_boxes[5] = _live_box(
+                    '<p class="tip-live-text">Consulta directa de 1 rama: sin llamada extra de QA, solo limpieza de estilo.</p>',
+                    '<span class="tip-live-tag">OMITIDO (1 RAMA)</span>',
+                )
+            else:
+                live_boxes[5] = _live_box(
+                    f'<p class="tip-live-text">{esc(ver_summary)}</p>',
+                    f'<span class="tip-live-tag tag-green">VALIDADO · {vt:.2f}s</span>',
+                )
         else:
-            live_boxes[7] = _live_box(
-                '<p class="tip-live-text">Sin reporte de auditoría registrado en este turno.</p>'
+            live_boxes[5] = _live_box(
+                '<p class="tip-live-text">Sin reporte QA registrado en este turno.</p>'
             )
 
     specs = [
         (
-            "2.6316%", "12.9808%", "tip-down", "tip-align-left",
-            "01 · Query + Memoria",
-            "Interpreta preguntas de seguimiento (como «¿y en qué región está?») usando el historial reciente y las transforma en una consulta autónoma antes de buscar.",
+            "2.1053%", "35.1064%", "tip-down", "tip-align-left",
+            "01 · Agente Guardrails & Memoria",
+            "Valida que la consulta pertenezca al ámbito minero y ambiental usando el catálogo real de 91 proyectos, frena prompt injections y reescribe preguntas de seguimiento con la memoria reciente.",
         ),
         (
-            "27.1930%", "12.9808%", "tip-down", "tip-align-center",
-            "02 · Guardrails & Router",
-            "Valida que la pregunta pertenezca al ámbito minero y ambiental usando el catálogo real de 91 proyectos, frena prompt injections y decide si ir a documentos o al resumen global.",
+            "27.0175%", "35.1064%", "tip-down", "tip-align-center",
+            "02 · Agente Orquestador",
+            "Analiza si la pregunta es puntual, global o compuesta, la descompone en sub-consultas paralelas y decide qué agente especialista debe responder cada rama.",
         ),
         (
-            "51.7544%", "12.9808%", "tip-down", "tip-align-center",
-            "03 · Decomposer",
-            "Divide preguntas compuestas en sub-consultas paralelas (por ejemplo, una global y otra técnica) heredando el filtro del proyecto para no mezclar faenas.",
+            "51.9298%", "6.9149%", "tip-down", "tip-align-center",
+            "03 · Agente Documental",
+            "Aplica pre-filtro exacto por proyecto, región o estado (protegiendo proyectos Interregional), busca en 149.341 fragmentos, aplica RankGPT (2–6 por rama) y adjunta archivo real y tipo de actor (PAC, autoridad o titular).",
         ),
         (
-            "76.3158%", "12.9808%", "tip-down", "tip-align-right",
-            "04 · Pre-filtro & Retrieval (k=20/25)",
-            "Pre-filtra por proyecto, región o estado (protegiendo proyectos Interregional) con respaldo automático si hay menos de 3 coincidencias, y complementa con documentos si el resumen global queda corto.",
+            "51.9298%", "63.2979%", "tip-up", "tip-align-center",
+            "04 · Agente Portafolio Global",
+            "Responde conteos, rankings, inversiones y porcentajes transversales usando el resumen consolidado de los 91 proyectos. Si detecta falta de detalle, solicita apoyo al Agente Documental.",
         ),
         (
-            "2.6316%", "58.6538%", "tip-up", "tip-align-left",
-            "05 · LLM Reranker (RankGPT)",
-            "En cada sub-consulta evalúa los primeros 20 fragmentos con gpt-4o-mini y selecciona entre 2 y 6 pasajes clave (en consultas con varias ramas se combinan y deduplican).",
+            "76.8421%", "6.9149%", "tip-down", "tip-align-right",
+            "05 · Agente Sintetizador",
+            "Integra las respuestas paralelas de los agentes especialistas en un texto ejecutivo claro con citas deduplicadas y atribuciones exactas (PAC vs autoridad vs titular).",
         ),
         (
-            "27.1930%", "58.6538%", "tip-up", "tip-align-center",
-            "06 · Metadatos & Fuentes",
-            "Adjunta el nombre real del documento origen (ej. Anexo Participación Ciudadana, Oficio DGA, Resolución), titular y RCA, diferenciando observaciones ciudadanas (PAC) de autoridad o titular.",
-        ),
-        (
-            "51.7544%", "58.6538%", "tip-up", "tip-align-center",
-            "07 · Síntesis",
-            "Integra los insumos paralelos y el hilo de la conversación en una respuesta ejecutiva clara en español, conservando cifras, fechas y atribuciones exactas.",
-        ),
-        (
-            "76.3158%", "58.6538%", "tip-up", "tip-align-right",
-            "08 · Verificador de Evidencia",
-            "Contrasta el borrador frente a las fuentes recuperadas; si detecta cualquier discrepancia en cifras, fechas o atribuciones, lo edita antes de mostrarlo y limpia jerga técnica interna.",
+            "76.8421%", "63.2979%", "tip-up", "tip-align-right",
+            "06 · Agente QA",
+            "Se ejecuta solo cuando se combinan 2 o más ramas para revisar que el borrador final no distorsione cifras, fechas ni actores respecto de los insumos recibidos. En consultas de 1 rama omite la llamada extra.",
         ),
     ]
 
@@ -1517,7 +1434,7 @@ def _build_pipeline_hotspots(last_turn: Optional[Dict[str, Any]], memory_used: i
         detail_html = live_boxes[idx] if live_boxes[idx] is not None else f'<p class="tip-tech">{esc(static_notes[idx])}</p>'
         hotspots.append(
             f'<div class="svg-hotspot" tabindex="0" aria-label="{esc(head)}" '
-            f'style="left:{left};top:{top};width:21.0526%;height:26.9231%;">'
+            f'style="left:{left};top:{top};width:21.0526%;height:29.7872%;">'
             f'<div class="flow-tip {v_cls} {h_cls}">'
             f'<p class="tip-head">{esc(head)}</p>'
             f'<p class="tip-body">{esc(body)}</p>'
@@ -1528,18 +1445,18 @@ def _build_pipeline_hotspots(last_turn: Optional[Dict[str, Any]], memory_used: i
 
 
 def _render_pipeline_steps(last_turn: Optional[Dict[str, Any]], memory_used: int) -> None:
-    """Renderiza el diagrama SVG conectado (01 a 08) con tooltips hover y traza en vivo."""
+    """Renderiza el diagrama SVG de 6 agentes conectados con tooltips hover y traza en vivo."""
     svg = _build_pipeline_svg(last_turn, memory_used)
     hotspots = _build_pipeline_hotspots(last_turn, memory_used)
     title = (
-        "Flujo RAG Agéntico — recorrido del último turno"
+        "Arquitectura de Agentes — recorrido del último turno"
         if last_turn
-        else "Flujo RAG Agéntico — cómo se construye la respuesta"
+        else "Arquitectura de Agentes — cómo colaboran para responder"
     )
     legend = (
-        "Pasa el cursor sobre cada caja para inspeccionar detalles · flechas resaltadas según el último turno"
+        "Pasa el cursor sobre cada agente para inspeccionar detalles · flechas resaltadas según el último turno"
         if last_turn
-        else "Pasa el cursor sobre cada caja para ver qué hace · envía una consulta para iluminar la ruta"
+        else "Pasa el cursor sobre cada agente para ver qué hace · envía una consulta para ver la ruta en vivo"
     )
 
     trace_html = ""
@@ -1569,10 +1486,13 @@ def _render_pipeline_steps(last_turn: Optional[Dict[str, Any]], memory_used: int
                 chips.append(f'<span class="trace-chip"><b>Cita:</b> {doc_lbl} · {sec_lbl} · sim {sc_lbl}</span>')
             ver_step = next((s for s in steps if s.get("agent") == "Verificador"), None)
             if ver_step:
-                audit_status = str(ver_step.get("audit_status") or "verificado")
-                c_cls = "chip-indigo" if audit_status == "corregido" else "chip-green"
-                lbl = "Corregido" if audit_status == "corregido" else "Verificado"
-                chips.append(f'<span class="trace-chip {c_cls}"><b>{lbl}:</b> {html.escape(str(ver_step.get("answer") or ""))}</span>')
+                audit_status = str(ver_step.get("audit_status") or "verificado").strip().lower()
+                if audit_status == "omitido":
+                    chips.append('<span class="trace-chip"><b>Agente QA:</b> omitido en consulta de 1 rama</span>')
+                elif audit_status == "corregido":
+                    chips.append(f'<span class="trace-chip chip-indigo"><b>Agente QA (ajustado):</b> {html.escape(str(ver_step.get("answer") or ""))}</span>')
+                else:
+                    chips.append(f'<span class="trace-chip chip-green"><b>Agente QA (validado):</b> {html.escape(str(ver_step.get("answer") or ""))}</span>')
         if chips:
             trace_html = f'<div class="trace-row">{"".join(chips)}</div>'
 
@@ -1606,31 +1526,31 @@ st.markdown("""
 <div class="how-strip">
   <p class="how-text">
     <b>¿Qué problema resuelve?</b> Los documentos ambientales de proyectos mineros en Chile reúnen miles de páginas técnicas difíciles de revisar manualmente.
-    Este sistema combina dos fuentes complementarias: <b>búsqueda semántica pre-filtrada</b> sobre fragmentos reales de cada documento (para preguntas específicas de un proyecto o riesgo técnico) y un <b>resumen agregado del portafolio completo</b> (para conteos, rankings y porcentajes sobre los 91 proyectos). Antes de responder, un verificador contrasta cifras, nombres y atribuciones frente a la evidencia recuperada, permitiéndote comparar en vivo <b>SIN RAG</b> frente a <b>CON RAG</b>.
+    Este sistema coordina agentes especializados sobre dos fuentes complementarias: <b>búsqueda semántica filtrada por proyecto, región o estado</b> sobre fragmentos reales de cada documento y un <b>resumen consolidado del portafolio completo</b> (91 proyectos). A la izquierda (<b>SIN RAG</b>) ves cómo responde el mismo modelo sin documentos; a la derecha (<b>CON RAG</b>), la respuesta con citas trazables y auditoría QA cuando se integran múltiples fuentes.
   </p>
   <div class="mini-flow">
     <div class="mini-step" tabindex="0">
       <span class="mini-step-num">1</span>
-      <span><b>Consulta + Memoria</b><span class="mini-step-sub">Entiende seguimientos (5 turnos)</span></span>
-      <div class="mini-tip tip-align-left"><p class="tip-head">1 · Consulta + Memoria</p><p class="tip-body">Reescribe preguntas de seguimiento (ej. «¿y en qué región está?») usando hasta 5 turnos previos sin perder el contexto.</p></div>
+      <span><b>Guardrails &amp; Memoria</b><span class="mini-step-sub">Valida ámbito y contexto (5 turnos)</span></span>
+      <div class="mini-tip tip-align-left"><p class="tip-head">1 · Agente Guardrails &amp; Memoria</p><p class="tip-body">Valida el dominio con el catálogo de 91 proyectos y reescribe preguntas de seguimiento usando hasta 5 turnos previos.</p></div>
     </div>
     <span class="mini-arrow">→</span>
     <div class="mini-step" tabindex="0">
       <span class="mini-step-num">2</span>
-      <span><b>Guardrails &amp; Enrutador</b><span class="mini-step-sub">Documentos o resumen global</span></span>
-      <div class="mini-tip tip-align-center"><p class="tip-head">2 · Guardrails &amp; Enrutador</p><p class="tip-body">Valida que la consulta pertenezca al dominio minero y ambiental usando el catálogo real de 91 proyectos y decide si buscar en documentos o en el resumen global.</p></div>
+      <span><b>Orquestador</b><span class="mini-step-sub">Enruta y divide en sub-consultas</span></span>
+      <div class="mini-tip tip-align-center"><p class="tip-head">2 · Agente Orquestador</p><p class="tip-body">Determina si la consulta va al Agente Documental, al Agente Portafolio Global o a ambos en paralelo.</p></div>
     </div>
     <span class="mini-arrow">→</span>
     <div class="mini-step" tabindex="0">
       <span class="mini-step-num">3</span>
-      <span><b>Retrieval + Reranker</b><span class="mini-step-sub">Pre-filtro + selección RankGPT</span></span>
-      <div class="mini-tip tip-align-center"><p class="tip-head">3 · Retrieval + Reranker</p><p class="tip-body">Aplica pre-filtro por proyecto o región en 149.341 fragmentos de LanceDB y RankGPT conserva los 2 a 6 pasajes más precisos.</p></div>
+      <span><b>Documental / Global</b><span class="mini-step-sub">Pre-filtro + RankGPT o resumen 91 proy.</span></span>
+      <div class="mini-tip tip-align-center"><p class="tip-head">3 · Agentes Especialistas</p><p class="tip-body">Busca fragmentos con pre-filtro y RankGPT (2–6 por rama) o consulta el resumen consolidado de los 91 proyectos.</p></div>
     </div>
     <span class="mini-arrow">→</span>
     <div class="mini-step" tabindex="0">
       <span class="mini-step-num">4</span>
-      <span><b>Síntesis Verificada</b><span class="mini-step-sub">Contrasta cifras y cita fuentes</span></span>
-      <div class="mini-tip tip-align-right"><p class="tip-head">4 · Síntesis Verificada</p><p class="tip-body">Redacta la respuesta citando archivos reales y un verificador contrasta cifras y atribuciones (PAC vs autoridad vs titular) antes de mostrarla.</p></div>
+      <span><b>Síntesis &amp; QA</b><span class="mini-step-sub">Integra citas y audita en 2+ ramas</span></span>
+      <div class="mini-tip tip-align-right"><p class="tip-head">4 · Agente Sintetizador &amp; QA</p><p class="tip-body">Redacta con citas deduplicadas y atribuciones exactas; en consultas de 2+ ramas ejecuta auditoría QA sobre la síntesis.</p></div>
     </div>
   </div>
 </div>
@@ -2012,7 +1932,7 @@ with tab_eval:
     <li><b>Pre-filtrado por metadatos en expedientes:</b> acota la búsqueda al proyecto/región/estado exacto (con protección para proyectos <i>Interregional</i> como Los Bronces Integrado) y fallback automático si hay menos de 3 resultados.</li>
     <li><b>Citas con documento real y atribución de origen:</b> muestra el archivo fuente exacto (ej. <i>Anexo Participación Ciudadana</i>, <i>Resolución Aplicación Medida Provisional</i>) distinguiendo observaciones ciudadanas (PAC), autoridad y titular.</li>
     <li><b>Retroalimentación automática:</b> si el Reporte Consolidado no contiene detalle suficiente, se consulta complementariamente los expedientes antes de sintetizar.</li>
-    <li><b>Verificación contra evidencia (Zero-Leak):</b> audita cifras, fechas, nombres y atribuciones antes de responder y elimina jerga técnica interna.</li>
+    <li><b>Agente QA de síntesis multi-insumo:</b> en consultas compuestas (2+ ramas), audita cifras, fechas, nombres y atribuciones frente a los insumos recuperados antes de responder y limpia jerga técnica interna.</li>
     <li><b>Memoria de 5 preguntas y guardrails dinámicos:</b> utiliza el catálogo real de los 91 proyectos para filtrar consultas fuera de ámbito e intentos de manipulación.</li>
   </ul>
 </div>

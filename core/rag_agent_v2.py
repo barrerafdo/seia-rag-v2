@@ -602,10 +602,11 @@ CONSULTA DEL USUARIO: '{user_query}'"""
         rewritten_query: str,
     ) -> Tuple[str, Dict[str, Any]]:
         """
-        Lazo de verificación contra evidencia:
-        1. Contrasta cifras, fechas, nombres de proyectos y atribuciones frente a la evidencia.
-        2. Elimina cualquier jerga interna residual (Zero-Leak).
-        3. Devuelve (respuesta_verificada, paso_trazable_verificador).
+        Agente QA de síntesis multi-rama:
+        1. En consultas de 1 sola rama omite la llamada extra al LLM (solo limpia jerga interna).
+        2. En consultas compuestas (2+ ramas), contrasta cifras, fechas, nombres y atribuciones
+           frente a los insumos intermedios recuperados y limpia cualquier jerga interna residual.
+        3. Devuelve (respuesta_verificada, paso_trazable_qa).
         """
         t0 = time.time()
         cleaned_draft = _strip_internal_jargon(draft_answer)
@@ -617,6 +618,21 @@ CONSULTA DEL USUARIO: '{user_query}'"""
                 "rewritten_query": rewritten_query,
                 "answer": "Sin borrador para auditar.",
                 "audit_status": "verificado",
+                "sources": [],
+                "filter_used": None,
+                "feedback_from": None,
+                "blocked": False,
+                "time_seconds": round(time.time() - t0, 3),
+            }
+
+        if len(sub_results) <= 1:
+            return cleaned_draft, {
+                "agent": "Verificador",
+                "category": "verificacion",
+                "query": rewritten_query,
+                "rewritten_query": rewritten_query,
+                "answer": "Omitido en consulta directa de 1 rama (limpieza de estilo aplicada).",
+                "audit_status": "omitido",
                 "sources": [],
                 "filter_used": None,
                 "feedback_from": None,
