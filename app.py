@@ -269,12 +269,6 @@ html, body, [class*="css"], button, input, select, textarea {
     background: #e2e8f0;
     color: #334155;
 }
-.mem-compact-card {
-    border-radius: 12px;
-    padding: 10px 12px;
-    margin-bottom: 6px;
-    box-shadow: 0 1px 2px 0 rgba(0,0,0,0.03);
-}
 
 .mockup-header {
     display: flex;
@@ -351,6 +345,32 @@ html, body, [class*="css"], button, input, select, textarea {
     padding: 2px 8px;
     border-radius: 999px;
     white-space: nowrap;
+}
+.panel-header-right {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+}
+.mem-header-pill {
+    font-size: 10px;
+    font-weight: 700;
+    padding: 2px 8px;
+    border-radius: 999px;
+    white-space: nowrap;
+    background: #f8fafc;
+    color: #475569;
+    border: 1px solid #cbd5e1;
+}
+.mem-header-pill.mem-pill-warn {
+    background: #fffbeb;
+    color: #92400e;
+    border-color: #fcd34d;
+}
+.mem-header-pill.mem-pill-full {
+    background: #fef2f2;
+    color: #991b1b;
+    border-color: #fca5a5;
 }
 .panel-body {
     padding: 16px 18px; min-height: 210px; max-height: 580px; overflow-y: auto;
@@ -1640,7 +1660,7 @@ with tab_rag:
 
     profile_options = [f"{p['emoji']} {p['nombre']}" for p in personas]
 
-    col_presets, col_custom, col_mem = st.columns([1.65, 1.35, 0.72], gap="medium")
+    col_presets, col_custom = st.columns([1.22, 1.0], gap="medium")
 
     with col_presets:
         with st.container(key="presets_card"):
@@ -1683,7 +1703,7 @@ with tab_rag:
                 label="Escribe tu pregunta sobre el SEIA:",
                 key="custom_query_input",
                 placeholder=(
-                    f"Memoria agotada ({MAX_HISTORY_TURNS}/{MAX_HISTORY_TURNS}) — reinicia a la derecha"
+                    f"Límite de {MAX_HISTORY_TURNS}/{MAX_HISTORY_TURNS} preguntas — inicia nueva sesión abajo"
                     if memory_exhausted
                     else "Ej: ¿Qué alertas previas hubo en Los Bronces?"
                 ),
@@ -1697,48 +1717,6 @@ with tab_rag:
                 width="stretch",
                 disabled=memory_exhausted,
             )
-
-    with col_mem:
-        if memory_exhausted:
-            mem_bg, mem_border, mem_title_color, mem_text_color, bar_fill = "#FEF2F2", "#FCA5A5", "#991B1B", "#7F1D1D", "#EF4444"
-            status_icon = "🔒"
-            mem_micro = "Límite alcanzado · reinicia"
-        elif remaining_questions == 1:
-            mem_bg, mem_border, mem_title_color, mem_text_color, bar_fill = "#FFFBEB", "#FCD34D", "#92400E", "#78350F", "#F59E0B"
-            status_icon = "⚠️"
-            mem_micro = "Última disp. · 🛡️ SEIA"
-        else:
-            mem_bg, mem_border, mem_title_color, mem_text_color, bar_fill = "#EFF6FF", "#93C5FD", "#1E3A8A", "#1E40AF", "#2563EB"
-            status_icon = "🧠"
-            mem_micro = f"{remaining_questions} disp. · 🛡️ Guardrails"
-
-        segments_html = "".join(
-            f'<div style="flex:1; height:5px; border-radius:999px; background:{bar_fill if i < memory_used else "#E2E8F0"};"></div>'
-            for i in range(MAX_HISTORY_TURNS)
-        )
-        st.markdown(
-            f'<div class="mem-compact-card" style="background:{mem_bg}; border:1px solid {mem_border};">'
-            '<div style="display:flex; justify-content:space-between; align-items:center; gap:6px; margin-bottom:6px;">'
-            f'<span style="font-size:10.5px; font-weight:700; color:{mem_title_color};">{status_icon} Memoria</span>'
-            f'<span style="font-size:10px; font-weight:700; color:{mem_title_color}; background:#ffffff; border:1px solid {mem_border}; padding:1px 7px; border-radius:999px;">{memory_used}/{MAX_HISTORY_TURNS}</span>'
-            '</div>'
-            f'<div style="display:flex; gap:4px; margin-bottom:5px;">{segments_html}</div>'
-            f'<p style="font-size:9.5px; color:{mem_text_color}; margin:0; line-height:1.3;">{mem_micro}</p>'
-            '</div>',
-            unsafe_allow_html=True,
-        )
-        reset_label = "Nueva sesión" if memory_exhausted else "Reiniciar"
-        reset_icon = ":material/refresh:" if memory_exhausted else ":material/delete:"
-        if st.button(
-            reset_label,
-            icon=reset_icon,
-            width="stretch",
-            disabled=len(st.session_state.chat_history) == 0,
-            key="reset_chat_btn",
-        ):
-            st.session_state.chat_history = []
-            st.session_state.clear_custom_input = True
-            st.rerun()
 
     submitted_query: Optional[str] = None
     submitted_from_custom = False
@@ -1854,11 +1832,41 @@ with tab_rag:
         st.rerun()
 
     # ── Renderizado de paneles comparativos SIN RAG vs CON RAG ──
+    if memory_exhausted:
+        mem_pill_cls = "mem-pill-full"
+        mem_pill_txt = f"Memoria {memory_used}/{MAX_HISTORY_TURNS} · límite"
+    elif remaining_questions == 1:
+        mem_pill_cls = "mem-pill-warn"
+        mem_pill_txt = f"Memoria {memory_used}/{MAX_HISTORY_TURNS} · última"
+    else:
+        mem_pill_cls = ""
+        mem_pill_txt = f"Memoria {memory_used}/{MAX_HISTORY_TURNS}"
+    mem_pill_html = (
+        f'<span class="mem-header-pill {mem_pill_cls}" '
+        f'title="Memoria contextual de hasta {MAX_HISTORY_TURNS} preguntas por sesión">'
+        f'{mem_pill_txt}</span>'
+    )
+
     if st.session_state.chat_history:
-        if "los bronces" in (st.session_state.chat_history[-1].get("user_query") or "").lower():
-            st.caption(
-                "📌 Alcance histórico: los fragmentos indexados de Los Bronces corresponden al expediente SEIA hasta enero de 2024 (RCA N° 1036, 1.489 fragmentos) para auditar alertas previas a la contingencia de nov–dic 2026."
-            )
+        col_info, col_reset = st.columns([4.6, 1.1], vertical_alignment="center")
+        with col_info:
+            if memory_exhausted:
+                st.caption(f"🔒 Límite de {MAX_HISTORY_TURNS} preguntas alcanzado — inicia una nueva sesión para seguir consultando.")
+            elif "los bronces" in (st.session_state.chat_history[-1].get("user_query") or "").lower():
+                st.caption(
+                    "📌 Alcance histórico: los fragmentos indexados de Los Bronces corresponden al expediente SEIA hasta enero de 2024 (RCA N° 1036, 1.489 fragmentos) para auditar alertas previas a la contingencia de nov–dic 2026."
+                )
+        with col_reset:
+            if st.button(
+                "Nueva sesión" if memory_exhausted else "Reiniciar chat",
+                icon=":material/refresh:" if memory_exhausted else ":material/delete:",
+                type="primary" if memory_exhausted else "secondary",
+                width="stretch",
+                key="reset_chat_btn",
+            ):
+                st.session_state.chat_history = []
+                st.session_state.clear_custom_input = True
+                st.rerun()
         col_norag, col_rag = st.columns(2)
         norag_turns_html = ""
         rag_turns_html = ""
@@ -1949,7 +1957,7 @@ with tab_rag:
                 '<span class="panel-badge badge-rag">CON RAG</span>'
                 '<span class="panel-header-label" style="color:#1e3a8a;">Agente RAG con documentos reales</span>'
                 '</div>'
-                '<span class="panel-header-sub">Verificado + citas trazables</span>'
+                f'<div class="panel-header-right"><span class="panel-header-sub">Verificado + citas trazables</span>{mem_pill_html}</div>'
                 '</div>'
                 f'<div class="panel-body">{rag_turns_html}</div>'
                 '</div>',
@@ -1982,7 +1990,7 @@ with tab_rag:
                 '<span class="panel-badge badge-rag">CON RAG</span>'
                 '<span class="panel-header-label" style="color:#1e3a8a;">Agente RAG con documentos reales</span>'
                 '</div>'
-                '<span class="panel-header-sub">Verificado + citas trazables</span>'
+                f'<div class="panel-header-right"><span class="panel-header-sub">Verificado + citas trazables</span>{mem_pill_html}</div>'
                 '</div>'
                 '<div class="panel-body" style="justify-content:center; align-items:center; color:#9ca3af; font-size:11.5px; text-align:center;">'
                 'La respuesta fundamentada, verificada y con citas reales de los documentos aparecerá aquí en vivo'
